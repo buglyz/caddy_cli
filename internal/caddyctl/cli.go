@@ -19,11 +19,20 @@ func (a *App) Run(args []string) error {
 		return nil
 	}
 	if cmd == "" || cmd == "menu" {
+		if cmd == "menu" && isHelpFlag(args) {
+			_, _ = fmt.Fprintln(a.Out, "用法: c menu")
+			return nil
+		}
 		if cmd == "menu" && len(args) > 0 {
 			return fmt.Errorf("用法: c menu")
 		}
-		a.help()
-		return nil
+		if os.Geteuid() != 0 && a.Paths.Root == "" {
+			return fmt.Errorf("请用 root 或 sudo 运行，例如: sudo c")
+		}
+		if err := a.maybeAutoImportExistingConfig(); err != nil {
+			_, _ = fmt.Fprintf(a.Err, "警告: 首次自动导入失败: %v\n", err)
+		}
+		return a.interactiveMenu()
 	}
 	spec, ok := commandIndex[cmd]
 	if !ok {

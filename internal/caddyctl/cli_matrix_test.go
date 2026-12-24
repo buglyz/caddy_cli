@@ -64,13 +64,27 @@ func TestAutoImportEligiblePinsCurrentSkillBehavior(t *testing.T) {
 }
 
 func TestHelpMenuAndSubcommandHelpFlags(t *testing.T) {
-	for _, args := range [][]string{nil, {"help"}, {"-h"}, {"--help"}, {"menu"}} {
+	for _, args := range [][]string{{"help"}, {"-h"}, {"--help"}} {
 		app, out, _ := newTestApp(t, "")
 		runOK(t, app, args...)
-		for _, want := range []string{"站点:", "配置与恢复:", "服务与维护:", "c skill [install]"} {
+		for _, want := range []string{"站点:", "配置与恢复:", "服务与维护:", "c skill [install]", "c menu"} {
 			if !strings.Contains(out.String(), want) {
 				t.Errorf("Run(%v) help missing %q", args, want)
 			}
+		}
+	}
+	for _, args := range [][]string{nil, {"menu"}} {
+		app, out, _ := newTestApp(t, "0\n")
+		runOK(t, app, args...)
+		if !strings.Contains(out.String(), "Caddy CLI 管理面板") {
+			t.Errorf("Run(%v) did not open interactive menu: %s", args, out.String())
+		}
+	}
+	for _, flag := range []string{"-h", "--help"} {
+		app, out, _ := newTestApp(t, "")
+		runOK(t, app, "menu", flag)
+		if strings.TrimSpace(out.String()) != "用法: c menu" {
+			t.Errorf("Run(menu, %q) = %q, want %q", flag, strings.TrimSpace(out.String()), "用法: c menu")
 		}
 	}
 

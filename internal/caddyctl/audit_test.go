@@ -25,6 +25,10 @@ func TestCommandsWithoutArgumentsRejectTrailingValues(t *testing.T) {
 			t.Errorf("%s accepted a trailing argument: %v", command, err)
 		}
 	}
+	app, _, _ := newTestApp(t, "")
+	if err := app.Run([]string{"menu", "unexpected"}); err == nil {
+		t.Fatal("menu accepted a trailing argument")
+	}
 }
 
 func TestCommandsRejectAmbiguousTrailingArguments(t *testing.T) {

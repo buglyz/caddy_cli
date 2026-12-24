@@ -82,7 +82,7 @@ rm -rf /tmp/ct-test
 
 ## 已知坑
 
-- `set` 系列无参/缺域名会打印用法（完整交互菜单已移除）；脚本里优先带全参数。
+- `c` 与 `c menu` 会进入交互管理面板，`add` / `set` 系列无参会打印用法；自动化脚本请始终显式传入子命令与完整参数。
 - 中文输出经 SSH 管道可能乱码（终端按 GBK 解码 UTF-8）：落盘后 `base64 -w0` 传回解码。
 - 不要用 `tls_insecure_skip_verify` 绕过公网上游证书——用 `tls_server_name` 指向上游真实域名；仅内网 IP 自签上游由模板自动加 skip-verify。
 - `--dns-only` 需要安装带 Cloudflare DNS 插件的 Caddy（`c install --cloudflare`）。
