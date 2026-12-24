@@ -45,23 +45,34 @@ func (a *App) allSites() ([]siteFile, error) {
 	return result, nil
 }
 
-func extractLabels(data string) []string {
-	match := siteHeaderRE.FindStringSubmatch(data)
-	if len(match) < 2 {
-		return nil
-	}
+func stripURLScheme(value string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(value, "http://"), "https://")
+}
+
+func splitLabels(raw string, toLower bool) []string {
 	var labels []string
-	for _, raw := range strings.Split(strings.TrimSpace(match[1]), ",") {
-		label := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(raw), "http://"), "https://"))
+	for _, part := range strings.Split(raw, ",") {
+		label := strings.TrimSpace(stripURLScheme(strings.TrimSpace(part)))
 		if label != "" {
+			if toLower {
+				label = strings.ToLower(label)
+			}
 			labels = append(labels, label)
 		}
 	}
 	return labels
 }
 
+func extractLabels(data string) []string {
+	match := siteHeaderRE.FindStringSubmatch(data)
+	if len(match) < 2 {
+		return nil
+	}
+	return splitLabels(strings.TrimSpace(match[1]), false)
+}
+
 func (a *App) findSite(query string) (siteFile, error) {
-	query = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(query, "http://"), "https://"))
+	query = strings.TrimSpace(stripURLScheme(query))
 	if query == "" {
 		return siteFile{}, fmt.Errorf("站点地址不能为空")
 	}
@@ -97,7 +108,7 @@ func containsAllLabels(labels []string, query string) bool {
 	}
 	found := false
 	for _, raw := range strings.Split(query, ",") {
-		label := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(raw, "http://"), "https://"))
+		label := strings.TrimSpace(stripURLScheme(raw))
 		if label == "" || !set[strings.ToLower(label)] {
 			return false
 		}
@@ -107,14 +118,7 @@ func containsAllLabels(labels []string, query string) bool {
 }
 
 func extractQueryLabels(query string) []string {
-	var labels []string
-	for _, raw := range strings.Split(query, ",") {
-		label := strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(raw, "http://"), "https://"))
-		if label != "" {
-			labels = append(labels, strings.ToLower(label))
-		}
-	}
-	return labels
+	return splitLabels(query, true)
 }
 
 func labelsOverlap(existing, requested []string) bool {

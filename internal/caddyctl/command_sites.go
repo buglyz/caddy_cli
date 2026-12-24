@@ -218,6 +218,13 @@ func (flags setFlags) hasChanges() bool {
 		flags.portSeen || flags.pathSeen || flags.rootSeen || flags.targetSeen
 }
 
+var (
+	reverseProxyTargetRE  = regexp.MustCompile(`(?m)^\s*reverse_proxy\s+([^\s{]+)`)
+	uriStripPrefixRE      = regexp.MustCompile(`(?m)^\s*uri strip_prefix\s+(\S+)`)
+	staticRootRE          = regexp.MustCompile(`(?m)^\s*root \*\s+(?:"((?:\\.|[^"])*)"|(\S+))`)
+	gatewayAllowCommentRE = regexp.MustCompile(`(?m)^# 上游限制: 仅允许: (.+)$`)
+)
+
 func optionsFromSite(site siteFile) (SiteOptions, error) {
 	opts := SiteOptions{Scheme: siteScheme(site.Data), DNSTLS: strings.Contains(site.Data, "dns cloudflare")}
 	if len(site.Labels) == 0 {
@@ -227,22 +234,21 @@ func optionsFromSite(site siteFile) (SiteOptions, error) {
 	if opts.Scheme == "http" {
 		opts.Scheme, opts.DNSTLS = "http", false
 	}
-	reverseRE := regexp.MustCompile(`(?m)^\s*reverse_proxy\s+([^\s{]+)`)
-	if match := reverseRE.FindStringSubmatch(site.Data); len(match) > 1 {
+	if match := reverseProxyTargetRE.FindStringSubmatch(site.Data); len(match) > 1 {
 		// 渲染时目标值经 quoteCaddy 包裹（如 "https://host"），解析需反转义，
 		// 否则 set 不带 --target 时会把带引号的值原样写回。
 		opts.Target = unquoteCaddy(match[1])
-		hostport := strings.TrimPrefix(strings.TrimPrefix(opts.Target, "http://"), "https://")
+		hostport := stripURLScheme(opts.Target)
 		hostport = strings.Split(hostport, "/")[0]
 		if index := strings.LastIndex(hostport, ":"); index >= 0 {
 			opts.Port = hostport[index+1:]
 		}
 	}
-	if match := regexp.MustCompile(`(?m)^\s*uri strip_prefix\s+(\S+)`).FindStringSubmatch(site.Data); len(match) > 1 {
+	if match := uriStripPrefixRE.FindStringSubmatch(site.Data); len(match) > 1 {
 		// 渲染时路径经 quoteCaddy 包裹，解析需反转义（与 Target 同理）。
 		opts.Path = unquoteCaddy(match[1])
 	}
-	if match := regexp.MustCompile(`(?m)^\s*root \*\s+(?:"((?:\\.|[^"])*)"|(\S+))`).FindStringSubmatch(site.Data); len(match) > 2 {
+	if match := staticRootRE.FindStringSubmatch(site.Data); len(match) > 2 {
 		opts.Root = match[1]
 		if opts.Root == "" {
 			opts.Root = match[2]
@@ -252,7 +258,7 @@ func optionsFromSite(site siteFile) (SiteOptions, error) {
 	opts.SPA = strings.Contains(site.Data, "try_files {path} /index.html")
 	opts.Stream = strings.Contains(site.Data, "flush_interval -1")
 	if site.Kind == SiteGateway {
-		if match := regexp.MustCompile(`(?m)^# 上游限制: 仅允许: (.+)$`).FindStringSubmatch(site.Data); len(match) > 1 {
+		if match := gatewayAllowCommentRE.FindStringSubmatch(site.Data); len(match) > 1 {
 			opts.Allow, _ = parseGatewayAllow(strings.TrimSpace(match[1]))
 		} else {
 			opts.UnsafeGateway = true

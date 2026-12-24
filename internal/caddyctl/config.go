@@ -58,27 +58,6 @@ func (a *App) validate(data []byte) error {
 	return nil
 }
 
-func readEnvFile(path string) []string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var result []string
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || !strings.Contains(line, "=") {
-			continue
-		}
-		key, value, _ := strings.Cut(line, "=")
-		// 与 escapeEnv 对称解析,避免把转义后的值原样注入环境。
-		if unescaped, parseErr := unescapeEnv(value); parseErr == nil {
-			value = unescaped
-		}
-		result = append(result, strings.TrimSpace(key)+"="+value)
-	}
-	return result
-}
-
 func (a *App) apply() error {
 	rendered, err := a.renderManaged()
 	if err != nil {
