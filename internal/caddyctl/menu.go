@@ -18,13 +18,7 @@ type menuDef struct {
 	footer    string
 	exitLabel string
 	exitKeys  []string
-	sections  []menuSection
-}
-
-type menuSection struct {
-	heading string
-	spacer  bool
-	items   []menuItem
+	groups    [][]menuItem
 }
 
 type menuItem struct {
@@ -61,7 +55,7 @@ func (m *menuSession) runMenu(def menuDef) {
 		if !ok || matchesKey(choice, exitKeys) {
 			return
 		}
-		item, found := findMenuItem(def.sections, choice)
+		item, found := findMenuItem(def.groups, choice)
 		if !found {
 			m.invalid()
 			m.pause()
@@ -77,14 +71,11 @@ func (m *menuSession) runMenu(def menuDef) {
 func (m *menuSession) renderMenu(def menuDef, exitLabel, footer string) {
 	m.clearScreen()
 	m.outf("\n====== %s ======\n", def.title)
-	for _, sec := range def.sections {
-		if sec.spacer {
+	for i, group := range def.groups {
+		if i > 0 {
 			m.outln("")
 		}
-		if sec.heading != "" {
-			m.outf("【%s】\n", sec.heading)
-		}
-		for _, item := range sec.items {
+		for _, item := range group {
 			if item.visible != nil && !item.visible() {
 				continue
 			}
@@ -97,9 +88,9 @@ func (m *menuSession) renderMenu(def menuDef, exitLabel, footer string) {
 	m.outf("0. %s\n%s\n", exitLabel, footer)
 }
 
-func findMenuItem(sections []menuSection, choice string) (menuItem, bool) {
-	for _, sec := range sections {
-		for _, item := range sec.items {
+func findMenuItem(groups [][]menuItem, choice string) (menuItem, bool) {
+	for _, group := range groups {
+		for _, item := range group {
 			if item.visible != nil && !item.visible() {
 				continue
 			}

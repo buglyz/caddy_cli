@@ -70,31 +70,25 @@ func TestMenuClearsEveryLevelOnInteractiveTerminal(t *testing.T) {
 			t.Errorf("menu %q was not cleared before rendering", title)
 		}
 	}
-	for _, section := range []string{
-		"【查看】", "【添加站点】", "【管理站点】", "【添加】", "【管理】",
-		"【服务控制】", "【配置管理】", "【高级操作】", "【诊断工具】",
-		"【备份回滚】", "【状态】", "【凭据】",
-	} {
-		if !strings.Contains(out.String(), section) {
-			t.Errorf("layered menus missing section %q", section)
-		}
+	if strings.Contains(out.String(), "【") || strings.Contains(out.String(), "】") {
+		t.Errorf("layered menus should not render bracketed section headings:\n%s", out.String())
 	}
 }
 
-func TestMainMenuSectionsAndNumbering(t *testing.T) {
+func TestMainMenuItemsAndNumbering(t *testing.T) {
 	app, out, _ := newTestApp(t, "0\n")
 	runOK(t, app)
 	menu := out.String()
+	if strings.Contains(menu, "【") || strings.Contains(menu, "】") {
+		t.Errorf("main menu should not contain bracketed section headings:\n%s", menu)
+	}
 	items := []string{
-		"【快速操作】",
 		"1. 添加反向代理",
 		"2. 查看所有站点状态",
 		"3. 重启 Caddy 服务",
 		"4. 查看最近日志",
-		"【站点管理】",
 		"5. 站点管理",
 		"6. Emby 专用管理",
-		"【系统管理】",
 		"7. 服务与配置",
 		"8. 诊断与维护",
 		"9. 安装与更新",
