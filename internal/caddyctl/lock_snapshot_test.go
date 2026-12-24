@@ -22,7 +22,7 @@ func TestWithLockContentionAndSafetyChecks(t *testing.T) {
 	}
 	holder := os.NewFile(uintptr(fd), app.Paths.Lock)
 	if err := syscall.Flock(fd, syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		holder.Close()
+		_ = holder.Close()
 		t.Fatal(err)
 	}
 	t.Setenv("CADDYCTL_LOCK_WAIT_SECONDS", "1")
@@ -32,7 +32,7 @@ func TestWithLockContentionAndSafetyChecks(t *testing.T) {
 		return nil
 	})
 	if lockErr == nil || !strings.Contains(lockErr.Error(), "获取全局操作锁超时（1s）") || called {
-		holder.Close()
+		_ = holder.Close()
 		t.Fatalf("expected lock timeout without calling fn, err=%v called=%v", lockErr, called)
 	}
 

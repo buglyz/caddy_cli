@@ -18,7 +18,7 @@ func unusedLocalPort(t *testing.T) int {
 		t.Fatal(err)
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
-	ln.Close()
+	_ = ln.Close()
 	return port
 }
 
@@ -27,7 +27,7 @@ func TestCheckLocalUpstreamsWarnAndStrictModes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer live.Close()
+	defer func() { _ = live.Close() }()
 	livePort := live.Addr().(*net.TCPAddr).Port
 	deadPort := unusedLocalPort(t)
 
@@ -246,7 +246,7 @@ func TestCloudflareBranchesAndUnescapeEdges(t *testing.T) {
 
 	// 有效 token：status/check/remove 所有别名。
 	okServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"success":true,"result":{"status":"active"}}`)
+		_, _ = fmt.Fprint(w, `{"success":true,"result":{"status":"active"}}`)
 	}))
 	defer okServer.Close()
 	t.Setenv("CADDYCTL_CLOUDFLARE_VERIFY_URL", okServer.URL)

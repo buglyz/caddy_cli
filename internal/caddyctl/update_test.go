@@ -26,9 +26,9 @@ func TestUpdateBinaryVerifiesAndKeepsBackup(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		switch filepath.Base(request.URL.Path) {
 		case asset:
-			writer.Write(payload)
+			_, _ = writer.Write(payload)
 		case "caddyctl-checksums.txt":
-			fmt.Fprintf(writer, "%x  %s\n", sum, asset)
+			_, _ = fmt.Fprintf(writer, "%x  %s\n", sum, asset)
 		default:
 			http.NotFound(writer, request)
 		}
@@ -57,10 +57,10 @@ func TestUpdateBinaryRejectsBadChecksum(t *testing.T) {
 	asset := "caddyctl-linux-" + runtime.GOARCH
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if strings.HasSuffix(request.URL.Path, "checksums.txt") {
-			fmt.Fprintf(writer, "%064d  %s\n", 0, asset)
+			_, _ = fmt.Fprintf(writer, "%064d  %s\n", 0, asset)
 			return
 		}
-		fmt.Fprint(writer, "not a binary")
+		_, _ = fmt.Fprint(writer, "not a binary")
 	}))
 	defer server.Close()
 	t.Setenv("CADDYCTL_GO_RELEASE_BASE_URL", server.URL)
