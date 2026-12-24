@@ -141,7 +141,7 @@ func TestCloudflareTokenSetUsesStdinAndMode0600(t *testing.T) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
-		fmt.Fprint(w, `{"success":true,"result":{"status":"active"}}`)
+		_, _ = fmt.Fprint(w, `{"success":true,"result":{"status":"active"}}`)
 	}))
 	defer server.Close()
 	app, _, _ := newTestApp(t, "secret-token\n")
@@ -163,7 +163,7 @@ func TestCloudflareTokenSetUsesStdinAndMode0600(t *testing.T) {
 
 func TestCloudflareRemoveRollsBackWhenDNSConfigNeedsToken(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
-		fmt.Fprint(w, `{"success":true,"result":{"status":"active"}}`)
+		_, _ = fmt.Fprint(w, `{"success":true,"result":{"status":"active"}}`)
 	}))
 	defer server.Close()
 	app, _, _ := newTestApp(t, "secret-token\n")

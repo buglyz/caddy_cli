@@ -31,18 +31,18 @@ func TestUpdateBinaryMissingEntryAsteriskAndSelfCheckFailure(t *testing.T) {
 		switch filepath.Base(r.URL.Path) {
 		case asset:
 			if mode == "selfcheck" {
-				w.Write(badBin)
+				_, _ = w.Write(badBin)
 				return
 			}
-			w.Write(validBytes)
+			_, _ = w.Write(validBytes)
 		case "caddyctl-checksums.txt":
 			switch mode {
 			case "missing":
-				fmt.Fprintf(w, "%x  other-asset\n", validSum)
+				_, _ = fmt.Fprintf(w, "%x  other-asset\n", validSum)
 			case "asterisk":
-				fmt.Fprintf(w, "%x *%s\n", validSum, asset)
+				_, _ = fmt.Fprintf(w, "%x *%s\n", validSum, asset)
 			case "selfcheck":
-				fmt.Fprintf(w, "%x  %s\n", badSum, asset)
+				_, _ = fmt.Fprintf(w, "%x  %s\n", badSum, asset)
 			}
 		default:
 			http.NotFound(w, r)
@@ -92,7 +92,7 @@ func TestUpdateBinaryMissingEntryAsteriskAndSelfCheckFailure(t *testing.T) {
 			http.NotFound(w, r)
 			return
 		}
-		fmt.Fprint(w, "0123456789")
+		_, _ = fmt.Fprint(w, "0123456789")
 	}))
 	defer limitServer.Close()
 	if _, err := downloadReleaseFile(limitServer.URL+"/big", 5); err == nil || !strings.Contains(err.Error(), "超过 5 字节限制") {
@@ -138,7 +138,7 @@ func TestInstallAndSelfInstallEdges(t *testing.T) {
 
 	// installCommand 通过本地 HTTP 服务执行脚本并透传 --cloudflare。
 	scriptServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "#!/bin/sh\necho \"args:$*\"\n")
+		_, _ = fmt.Fprint(w, "#!/bin/sh\necho \"args:$*\"\n")
 	}))
 	defer scriptServer.Close()
 	t.Setenv("CADDYCTL_GO_INSTALLER_URL", scriptServer.URL+"/install-go.sh")

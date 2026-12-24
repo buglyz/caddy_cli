@@ -70,7 +70,7 @@ func TestVerifyCloudflareTokenRejectsCrossHostRedirect(t *testing.T) {
 
 func TestVerifyCloudflareTokenAcceptsValidToken(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"success":true,"result":{"status":"active"}}`))
+		_, _ = w.Write([]byte(`{"success":true,"result":{"status":"active"}}`))
 	}))
 	defer server.Close()
 
@@ -82,7 +82,7 @@ func TestVerifyCloudflareTokenAcceptsValidToken(t *testing.T) {
 
 func TestVerifyCloudflareTokenRejectsInactive(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"success":true,"result":{"status":"disabled"}}`))
+		_, _ = w.Write([]byte(`{"success":true,"result":{"status":"disabled"}}`))
 	}))
 	defer server.Close()
 
