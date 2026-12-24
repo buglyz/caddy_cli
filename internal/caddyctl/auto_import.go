@@ -7,24 +7,6 @@ import (
 	"strings"
 )
 
-func (a *App) preparePendingImport() error {
-	if os.Geteuid() != 0 && a.Paths.Root == "" {
-		return nil
-	}
-	if _, err := os.Stat(a.Paths.PendingImport); errors.Is(err, os.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	if err := a.ensureDirs(); err != nil {
-		return err
-	}
-	if err := a.loadState(); err != nil {
-		return err
-	}
-	return a.maybeAutoImportExistingConfig()
-}
-
 func (a *App) maybeAutoImportExistingConfig() error {
 	if truthy(os.Getenv("CADDYCTL_SKIP_AUTO_IMPORT")) || (os.Geteuid() != 0 && a.Paths.Root == "") {
 		return nil
