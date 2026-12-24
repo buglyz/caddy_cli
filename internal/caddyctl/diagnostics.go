@@ -123,3 +123,32 @@ func probeURL(target string) (int, error) {
 	response.Body.Close()
 	return response.StatusCode, nil
 }
+
+func (a *App) printCertificateLogs() {
+	if a.Paths.Root != "" {
+		return
+	}
+	if _, err := exec.LookPath("journalctl"); err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	data, err := exec.CommandContext(ctx, "journalctl", "-u", "caddy", "-n", "300", "--no-pager").Output()
+	if err != nil {
+		return
+	}
+	var matching []string
+	for _, line := range strings.Split(string(data), "\n") {
+		lower := strings.ToLower(line)
+		if strings.Contains(lower, "acme") || strings.Contains(lower, "certificate") || strings.Contains(lower, "tls") || strings.Contains(lower, "challenge") {
+			matching = append(matching, line)
+		}
+	}
+	if len(matching) > 20 {
+		matching = matching[len(matching)-20:]
+	}
+	if len(matching) > 0 {
+		fmt.Fprintln(a.Out, "\n===== 最近证书相关日志（最多20行） =====")
+		fmt.Fprintln(a.Out, strings.Join(matching, "\n"))
+	}
+}

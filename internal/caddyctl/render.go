@@ -12,13 +12,7 @@ import (
 	"strings"
 )
 
-var (
-	sanitizeNameRE          = regexp.MustCompile(`[^A-Za-z0-9._-]`)
-	headerUpHostRE          = regexp.MustCompile(`(?m)^\s*header_up Host\s+(\S+)`)
-	fileServerRE            = regexp.MustCompile(`(?m)^\s*file_server(?:\s|$)`)
-	pathMatcherRE           = regexp.MustCompile(`(?m)^\s*@path_.* path `)
-	reverseProxyDirectiveRE = regexp.MustCompile(`(?m)^\s*reverse_proxy `)
-)
+var sanitizeNameRE = regexp.MustCompile(`[^A-Za-z0-9._-]`)
 
 type transportOptions struct {
 	tls                   bool
@@ -218,51 +212,6 @@ func remoteHost(target string) string {
 		return "[" + host + "]"
 	}
 	return host
-}
-
-func detectSite(data string) SiteKind {
-	switch {
-	// 注释可能被 import 重写丢弃，网关同时按内容特征（path_regexp 动态回源匹配器）识别。
-	case strings.Contains(data, "通用反代网关") || strings.Contains(data, "path_regexp"):
-		return SiteGateway
-	case fileServerRE.MatchString(data):
-		return SiteStatic
-	case strings.Contains(data, "uri strip_prefix") && pathMatcherRE.MatchString(data):
-		return SitePath
-	case strings.Contains(data, "tls_server_name"):
-		return SiteRemote
-	case strings.Contains(data, "header_up Host {upstream_hostport}"):
-		return SiteEmby
-	case headerUpHostRE.MatchString(data):
-		return SiteRemote
-	case reverseProxyDirectiveRE.MatchString(data):
-		return SiteProxy
-	default:
-		return SiteUnknown
-	}
-}
-
-// normalizeCaddyfile 规范化 Caddyfile 内容用于一致性比较。
-// 统一换行为 \n，去除每行尾部空白与首尾空白，折叠连续空行为单个空行。
-// 这样 assertManaged 不会因为无关的空白/换行差异（如 caddy fmt、手动编辑）
-// 误判为"不一致"，但仍能捕获真实的配置内容差异。
-func normalizeCaddyfile(data []byte) []byte {
-	// 统一换行
-	text := strings.ReplaceAll(string(data), "\r\n", "\n")
-	text = strings.ReplaceAll(text, "\r", "\n")
-	lines := strings.Split(text, "\n")
-	var out []string
-	for _, line := range lines {
-		// 去除每行尾部空白（含尾部注释外的多余空格）
-		out = append(out, strings.TrimRight(line, " \t"))
-	}
-	// 折叠连续空行为单个空行，并去除首尾空白
-	joined := strings.Join(out, "\n")
-	// 折叠 3+ 换行为 2 换行（即最多一个空行）
-	for strings.Contains(joined, "\n\n\n") {
-		joined = strings.ReplaceAll(joined, "\n\n\n", "\n\n")
-	}
-	return []byte(strings.TrimSpace(joined))
 }
 
 // transportBlock 生成 Caddyfile transport http 块（TLS/SNI/超时与 keepalive 连接池）。

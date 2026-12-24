@@ -2,7 +2,6 @@ package caddyctl
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -131,42 +130,6 @@ func (a *App) reload() error {
 	}
 	if err := runServiceCommand(a.State.Timeout, backend, "reload"); err != nil {
 		return runServiceCommand(a.State.Timeout, backend, "restart")
-	}
-	return nil
-}
-
-func serviceBackend() string {
-	if _, err := exec.LookPath("systemctl"); err == nil {
-		return "systemd"
-	}
-	if _, err := exec.LookPath("rc-service"); err == nil {
-		return "openrc"
-	}
-	return ""
-}
-
-func runServiceCommand(timeout int, backend, action string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
-	defer cancel()
-	var cmd *exec.Cmd
-	if backend == "systemd" {
-		args := []string{action, "caddy"}
-		if action == "is-active" {
-			args = append(args, "--quiet")
-		}
-		cmd = exec.CommandContext(ctx, "systemctl", args...)
-	} else {
-		if action == "is-active" {
-			action = "status"
-		}
-		cmd = exec.CommandContext(ctx, "rc-service", "caddy", action)
-	}
-	output, err := cmd.CombinedOutput()
-	if ctx.Err() != nil {
-		return fmt.Errorf("服务操作超时（%ds）", timeout)
-	}
-	if err != nil {
-		return fmt.Errorf("%s: %s: %w", action, strings.TrimSpace(string(output)), err)
 	}
 	return nil
 }
