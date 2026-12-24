@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -17,7 +18,7 @@ func (a *App) doctor() error {
 		fmt.Fprintln(a.Out, "[NO] 未安装 caddy")
 	} else {
 		path, _ := exec.LookPath(a.CaddyBin)
-		if strings.Contains(a.CaddyBin, "/") {
+		if strings.ContainsRune(a.CaddyBin, filepath.Separator) {
 			path = a.CaddyBin
 		}
 		version, _ := exec.Command(a.CaddyBin, "version").CombinedOutput()

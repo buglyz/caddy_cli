@@ -232,11 +232,6 @@ func (a *App) addGateway(args []string) error {
 	} else if !flags.open {
 		return fmt.Errorf("add-gateway 默认需要 --allow；确需开放任意上游时使用 --unsafe-open-proxy")
 	}
-	if !flags.skipDNS {
-		if err := a.checkDNS(label); err != nil {
-			return err
-		}
-	}
 	if err := a.checkDNSIfNeeded(flags, label); err != nil {
 		return err
 	}

@@ -81,28 +81,14 @@ func (a *App) cloudflareCommand(args []string) error {
 }
 
 func (a *App) changeCloudflareEnv(content []byte) error {
-	old, readErr := os.ReadFile(a.Paths.CloudflareEnv)
-	hadOld := readErr == nil
-	if readErr != nil && !os.IsNotExist(readErr) {
-		return readErr
-	}
-	if content == nil {
-		if err := os.Remove(a.Paths.CloudflareEnv); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-	} else if err := atomicWrite(a.Paths.CloudflareEnv, content, 0o600); err != nil {
-		return err
-	}
-	if err := a.apply(); err != nil {
+	err := withFileRollback(a.Paths.CloudflareEnv, content, 0o600, a.apply, func(hadOld bool, rbErr error) {
 		if hadOld {
-			if rwErr := atomicWrite(a.Paths.CloudflareEnv, old, 0o600); rwErr != nil {
-				fmt.Fprintf(a.Err, "警告: 恢复 cloudflare.env 失败: %v\n", rwErr)
-			}
+			fmt.Fprintf(a.Err, "警告: 恢复 cloudflare.env 失败: %v\n", rbErr)
 		} else {
-			if rmErr := os.Remove(a.Paths.CloudflareEnv); rmErr != nil && !os.IsNotExist(rmErr) {
-				fmt.Fprintf(a.Err, "警告: 移除 cloudflare.env 失败: %v\n", rmErr)
-			}
+			fmt.Fprintf(a.Err, "警告: 移除 cloudflare.env 失败: %v\n", rbErr)
 		}
+	})
+	if err != nil {
 		return fmt.Errorf("应用 Cloudflare 设置失败，已恢复环境文件: %w", err)
 	}
 	return nil

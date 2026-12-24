@@ -34,23 +34,11 @@ func (a *App) installCommand(args []string) error {
 	if err != nil {
 		return fmt.Errorf("下载安装器: %w", err)
 	}
-	tmp, err := os.CreateTemp("", "caddyctl-install-*.sh")
+	path, err := writeTempFile("", "caddyctl-install-*.sh", script, 0o700)
 	if err != nil {
 		return err
 	}
-	path := tmp.Name()
 	defer os.Remove(path)
-	if err := tmp.Chmod(0o700); err != nil {
-		tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(script); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
 	cmdArgs := []string{path}
 	if cloudflare {
 		cmdArgs = append(cmdArgs, "--cloudflare")
@@ -67,12 +55,9 @@ func (a *App) selfInstallCommand(args []string) error {
 	if len(args) != 0 {
 		return fmt.Errorf("用法: c install-self")
 	}
-	source, err := os.Executable()
+	source, err := currentExecutablePath()
 	if err != nil {
-		return fmt.Errorf("定位当前二进制: %w", err)
-	}
-	if resolved, resolveErr := filepath.EvalSymlinks(source); resolveErr == nil {
-		source = resolved
+		return err
 	}
 	binDir := getenv("CADDYCTL_GO_BIN_DIR", "/usr/local/bin")
 	if !filepath.IsAbs(binDir) {
@@ -89,10 +74,8 @@ func (a *App) selfInstallCommand(args []string) error {
 		}
 	}
 	if !same {
-		if _, err := os.Stat(destination); err == nil {
-			if err := copyFile(destination, destination+".bak", 0o755); err != nil {
-				return fmt.Errorf("备份当前二进制: %w", err)
-			}
+		if err := backupBinary(destination); err != nil {
+			return err
 		}
 		if err := copyFile(source, destination, 0o755); err != nil {
 			return fmt.Errorf("安装当前二进制: %w", err)

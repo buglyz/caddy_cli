@@ -40,7 +40,13 @@ func (a *App) restoreSnapshotFiles(snapshot string, manifest map[string]string) 
 		items = append(items, &restoreItem{destination: a.Paths.State})
 	}
 	defer cleanupRestoreItems(items)
+	if err := beginRestoreItems(items); err != nil {
+		return err
+	}
+	return finalizeRestoreItems(items)
+}
 
+func beginRestoreItems(items []*restoreItem) error {
 	for _, item := range items {
 		if err := commitRestoreItem(item); err != nil {
 			rollbackErr := rollbackRestoreItems(items)
@@ -50,6 +56,10 @@ func (a *App) restoreSnapshotFiles(snapshot string, manifest map[string]string) 
 			return fmt.Errorf("提交快照恢复: %w", err)
 		}
 	}
+	return nil
+}
+
+func finalizeRestoreItems(items []*restoreItem) error {
 	for _, item := range items {
 		if item.hadOld {
 			if err := os.RemoveAll(item.old); err != nil {

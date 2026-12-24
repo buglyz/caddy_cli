@@ -159,27 +159,18 @@ func (a *App) sitePath(label string) (string, error) {
 }
 
 func (a *App) commitSite(path string, data []byte) error {
-	old, oldErr := os.ReadFile(path)
-	hadOld := oldErr == nil
-	if oldErr != nil && !errors.Is(oldErr, os.ErrNotExist) {
-		return oldErr
-	}
-	if err := atomicWrite(path, data, 0o644); err != nil {
-		return err
-	}
+	applyFn := a.apply
 	if strings.HasSuffix(path, ".disabled") {
-		return nil
+		applyFn = func() error { return nil }
 	}
-	if err := a.apply(); err != nil {
+	err := withFileRollback(path, data, 0o644, applyFn, func(hadOld bool, rbErr error) {
 		if hadOld {
-			if rwErr := atomicWrite(path, old, 0o644); rwErr != nil {
-				fmt.Fprintf(a.Err, "警告: 恢复站点文件 %s 失败: %v\n", path, rwErr)
-			}
+			fmt.Fprintf(a.Err, "警告: 恢复站点文件 %s 失败: %v\n", path, rbErr)
 		} else {
-			if rmErr := os.Remove(path); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
-				fmt.Fprintf(a.Err, "警告: 移除站点文件 %s 失败: %v\n", path, rmErr)
-			}
+			fmt.Fprintf(a.Err, "警告: 移除站点文件 %s 失败: %v\n", path, rbErr)
 		}
+	})
+	if err != nil {
 		return fmt.Errorf("配置应用失败，已回滚站点文件: %w", err)
 	}
 	return nil

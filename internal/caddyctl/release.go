@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -14,6 +16,26 @@ var (
 	releaseRefRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$`)
 	repositoryRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 )
+
+func currentExecutablePath() (string, error) {
+	executable, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("定位当前二进制: %w", err)
+	}
+	if resolved, resolveErr := filepath.EvalSymlinks(executable); resolveErr == nil {
+		executable = resolved
+	}
+	return executable, nil
+}
+
+func backupBinary(destination string) error {
+	if _, err := os.Stat(destination); err == nil {
+		if err := copyFile(destination, destination+".bak", 0o755); err != nil {
+			return fmt.Errorf("备份当前二进制: %w", err)
+		}
+	}
+	return nil
+}
 
 func validReleaseRef(value string) bool {
 	return value != "." && value != ".." && releaseRefRE.MatchString(value)
