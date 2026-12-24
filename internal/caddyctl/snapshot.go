@@ -20,7 +20,7 @@ func (a *App) createSnapshot(action string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(stage)
+	defer func() { _ = os.RemoveAll(stage) }()
 	for _, item := range []struct{ src, dst string }{{a.Paths.Sites, "sites"}, {a.Paths.Globals, "globals"}} {
 		if err := os.MkdirAll(filepath.Join(stage, item.dst), 0o755); err != nil {
 			return "", err
@@ -191,7 +191,7 @@ func readKeyValues(path string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	result := map[string]string{}
 	s := bufio.NewScanner(f)
 	for s.Scan() {
@@ -246,7 +246,7 @@ func (a *App) undo(requested string) error {
 		}
 		_ = os.RemoveAll(target)
 		_ = os.RemoveAll(guard)
-		fmt.Fprintf(a.Out, "已回滚到快照: %s\n", filepath.Base(target))
+		_, _ = fmt.Fprintf(a.Out, "已回滚到快照: %s\n", filepath.Base(target))
 		return nil
 	})
 }
@@ -264,24 +264,24 @@ func (a *App) listSnapshots(limitArg string) error {
 	}
 	names, err := listSnapshotIDs(a.Paths.Snapshots, true)
 	if errors.Is(err, os.ErrNotExist) {
-		fmt.Fprintln(a.Out, "暂无回滚快照")
+		_, _ = fmt.Fprintln(a.Out, "暂无回滚快照")
 		return nil
 	}
 	if err != nil {
 		return err
 	}
 	if len(names) == 0 {
-		fmt.Fprintln(a.Out, "暂无回滚快照")
+		_, _ = fmt.Fprintln(a.Out, "暂无回滚快照")
 		return nil
 	}
-	fmt.Fprintf(a.Out, "%-34s  %-18s  %s\n", "快照ID", "操作", "创建时间")
+	_, _ = fmt.Fprintf(a.Out, "%-34s  %-18s  %s\n", "快照ID", "操作", "创建时间")
 	shown := 0
 	for _, name := range names {
 		if limit > 0 && shown >= limit {
 			break
 		}
 		meta, _ := readKeyValues(filepath.Join(a.Paths.Snapshots, name, "meta"))
-		fmt.Fprintf(a.Out, "%-34s  %-18s  %s\n", name, valueOr(meta["ACTION"], "unknown"), valueOr(meta["CREATED_AT"], "unknown"))
+		_, _ = fmt.Fprintf(a.Out, "%-34s  %-18s  %s\n", name, valueOr(meta["ACTION"], "unknown"), valueOr(meta["CREATED_AT"], "unknown"))
 		shown++
 	}
 	return nil

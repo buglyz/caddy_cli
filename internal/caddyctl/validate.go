@@ -174,7 +174,7 @@ func (a *App) checkDNS(label string) error {
 		if resp, err := client.Get(endpoint); err == nil {
 			var buf [64]byte
 			n, _ := resp.Body.Read(buf[:])
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if ip := net.ParseIP(strings.TrimSpace(string(buf[:n]))); ip != nil {
 				local[ip.String()] = true
 			}

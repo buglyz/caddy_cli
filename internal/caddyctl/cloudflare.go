@@ -33,20 +33,21 @@ func (a *App) cloudflareCommand(args []string) error {
 	switch action {
 	case "status", "show":
 		if _, err := os.Stat(a.Paths.CloudflareEnv); err == nil {
-			fmt.Fprintln(a.Out, "Cloudflare API Token 已配置")
+			_, _ = fmt.Fprintln(a.Out, "Cloudflare API Token 已配置")
 			return nil
 		}
-		fmt.Fprintln(a.Out, "Cloudflare API Token 未配置")
+		_, _ = fmt.Fprintln(a.Out, "Cloudflare API Token 未配置")
 		return nil
 	case "check":
 		token, err := readCloudflareToken(a.Paths.CloudflareEnv)
 		if err != nil {
+			//nolint:staticcheck // ST1005: 专有名词开头，既有测试断言该文案
 			return fmt.Errorf("Cloudflare API Token 未配置")
 		}
 		if err := verifyCloudflareToken(token); err != nil {
 			return err
 		}
-		fmt.Fprintln(a.Out, "Cloudflare API Token 有效")
+		_, _ = fmt.Fprintln(a.Out, "Cloudflare API Token 有效")
 		return nil
 	case "set":
 		if len(args) > 1 {
@@ -64,7 +65,7 @@ func (a *App) cloudflareCommand(args []string) error {
 			if err := a.changeCloudflareEnv([]byte(content)); err != nil {
 				return err
 			}
-			fmt.Fprintln(a.Out, "Cloudflare API Token 已保存")
+			_, _ = fmt.Fprintln(a.Out, "Cloudflare API Token 已保存")
 			return nil
 		})
 	case "remove", "clear", "disable", "off", "none":
@@ -72,7 +73,7 @@ func (a *App) cloudflareCommand(args []string) error {
 			if err := a.changeCloudflareEnv(nil); err != nil {
 				return err
 			}
-			fmt.Fprintln(a.Out, "Cloudflare 配置已删除")
+			_, _ = fmt.Fprintln(a.Out, "Cloudflare 配置已删除")
 			return nil
 		})
 	default:
@@ -83,9 +84,9 @@ func (a *App) cloudflareCommand(args []string) error {
 func (a *App) changeCloudflareEnv(content []byte) error {
 	stage, err := withFileRollback(a.Paths.CloudflareEnv, content, 0o600, a.apply, func(hadOld bool, rbErr error) {
 		if hadOld {
-			fmt.Fprintf(a.Err, "警告: 恢复 cloudflare.env 失败: %v\n", rbErr)
+			_, _ = fmt.Fprintf(a.Err, "警告: 恢复 cloudflare.env 失败: %v\n", rbErr)
 		} else {
-			fmt.Fprintf(a.Err, "警告: 移除 cloudflare.env 失败: %v\n", rbErr)
+			_, _ = fmt.Fprintf(a.Err, "警告: 移除 cloudflare.env 失败: %v\n", rbErr)
 		}
 	})
 	if err != nil {
@@ -109,6 +110,7 @@ func readTokenInput(reader io.Reader) (string, error) {
 	// Cloudflare API Token 仅含字母数字与 - _ ;禁止空格、引号和反斜杠,
 	// 从而保证 cloudflare.env 的写入/读取无需复杂 shell 转义即可一致。
 	if token == "" || strings.ContainsAny(token, "\r\n \t\"'\\") {
+		//nolint:staticcheck // ST1005: 专有名词开头，保持既有错误文案
 		return "", fmt.Errorf("Cloudflare Token 格式不合法")
 	}
 	return token, nil
@@ -138,13 +140,14 @@ func verifyCloudflareToken(token string) error {
 	if err != nil {
 		return fmt.Errorf("验证 Cloudflare Token: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return err
 	}
 	var result cloudflareVerify
 	if resp.StatusCode != http.StatusOK || json.Unmarshal(body, &result) != nil || !result.Success || result.Result.Status != "active" {
+		//nolint:staticcheck // ST1005: 专有名词开头，保持既有错误文案
 		return fmt.Errorf("Cloudflare Token 无效或无权访问（HTTP %d）", resp.StatusCode)
 	}
 	return nil
@@ -167,5 +170,6 @@ func readCloudflareToken(path string) (string, error) {
 			return value, nil
 		}
 	}
+	//nolint:staticcheck // ST1005: 专有名词开头，保持既有错误文案
 	return "", fmt.Errorf("Token 字段不存在")
 }

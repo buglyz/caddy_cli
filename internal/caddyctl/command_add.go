@@ -127,7 +127,7 @@ func (a *App) addProxy(args []string) error {
 			return fmt.Errorf("目标地址不合法")
 		}
 		if u, _ := url.Parse(target); u != nil && isPrivateHost(u.Host) {
-			fmt.Fprintf(a.Err, "警告: 目标 %s 是内网/保留地址，请确保配置可信\n", target)
+			_, _ = fmt.Fprintf(a.Err, "警告: 目标 %s 是内网/保留地址，请确保配置可信\n", target)
 		}
 		if err := a.checkDNSIfNeeded(flags, label); err != nil {
 			return err
@@ -202,7 +202,7 @@ func (a *App) addEmby(args []string) error {
 	}
 	u, _ := url.Parse(target)
 	if u != nil && isPrivateHost(u.Host) {
-		fmt.Fprintf(a.Err, "警告: 目标 %s 是内网/保留地址，请确保配置可信\n", target)
+		_, _ = fmt.Fprintf(a.Err, "警告: 目标 %s 是内网/保留地址，请确保配置可信\n", target)
 	}
 	if err := a.checkDNSIfNeeded(flags, label); err != nil {
 		return err
@@ -265,7 +265,7 @@ func (a *App) createSite(label string, kind SiteKind, opts SiteOptions) error {
 	if err := a.commitSite(path, []byte(data)); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "已添加%s: %s\n", kind, label)
+	_, _ = fmt.Fprintf(a.Out, "已添加%s: %s\n", kind, label)
 	return nil
 }
 

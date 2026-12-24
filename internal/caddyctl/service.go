@@ -73,7 +73,7 @@ func (a *App) logs() error {
 			if err := cmd.Run(); err == nil {
 				return nil
 			} else {
-				fmt.Fprintf(a.Err, "警告: journalctl 查询失败,回退到日志文件: %v\n", err)
+				_, _ = fmt.Fprintf(a.Err, "警告: journalctl 查询失败,回退到日志文件: %v\n", err)
 			}
 		}
 	}

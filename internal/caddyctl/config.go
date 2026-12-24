@@ -40,9 +40,9 @@ func (a *App) validate(data []byte) error {
 		return err
 	}
 	name := tmp.Name()
-	defer os.Remove(name)
+	defer func() { _ = os.Remove(name) }()
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
@@ -70,9 +70,9 @@ func (a *App) apply() error {
 	}
 	stage, err := withFileRollback(a.Paths.Caddyfile, rendered, 0o644, a.reload, func(hadOld bool, rbErr error) {
 		if hadOld {
-			fmt.Fprintf(a.Err, "警告: 恢复 live Caddyfile 失败: %v\n", rbErr)
+			_, _ = fmt.Fprintf(a.Err, "警告: 恢复 live Caddyfile 失败: %v\n", rbErr)
 		} else {
-			fmt.Fprintf(a.Err, "警告: 移除 live Caddyfile 失败: %v\n", rbErr)
+			_, _ = fmt.Fprintf(a.Err, "警告: 移除 live Caddyfile 失败: %v\n", rbErr)
 		}
 	})
 	if err != nil {
@@ -101,10 +101,10 @@ func (a *App) checkLocalUpstreams(data []byte) error {
 		seen[port] = true
 		conn, err := net.DialTimeout("tcp", "127.0.0.1:"+port, 300*time.Millisecond)
 		if err == nil {
-			conn.Close()
+			_ = conn.Close()
 			continue
 		}
-		fmt.Fprintf(a.Err, "警告: localhost:%s 未监听\n", port)
+		_, _ = fmt.Fprintf(a.Err, "警告: localhost:%s 未监听\n", port)
 		if mode == "strict" {
 			return fmt.Errorf("上游健康检查失败（strict 模式）")
 		}
@@ -118,7 +118,7 @@ func (a *App) reload() error {
 	}
 	backend := serviceBackend()
 	if backend == "" {
-		fmt.Fprintf(a.Out, "未检测到 service manager，配置已写入 %s，请手动重载 Caddy。\n", a.Paths.Caddyfile)
+		_, _ = fmt.Fprintf(a.Out, "未检测到 service manager，配置已写入 %s，请手动重载 Caddy。\n", a.Paths.Caddyfile)
 		return nil
 	}
 	active := runServiceCommand(a.State.Timeout, backend, "is-active") == nil

@@ -29,9 +29,7 @@ func splitCaddyBlocks(text string) ([]caddyBlock, error) {
 		}
 		if !started {
 			started = true
-			if strings.HasPrefix(strings.TrimSpace(clean), "{") {
-				pending = nil
-			} else {
+			if !strings.HasPrefix(strings.TrimSpace(clean), "{") {
 				current = append(current, pending...)
 			}
 			pending = nil
@@ -40,6 +38,7 @@ func splitCaddyBlocks(text string) ([]caddyBlock, error) {
 		currentCode = append(currentCode, clean)
 		depth += strings.Count(clean, "{") - strings.Count(clean, "}")
 		if depth < 0 {
+			//nolint:staticcheck // ST1005: 专有名词开头，保持既有错误文案
 			return nil, fmt.Errorf("Caddyfile 大括号不匹配")
 		}
 		if depth == 0 && !lexer.quoted() {
@@ -55,6 +54,7 @@ func splitCaddyBlocks(text string) ([]caddyBlock, error) {
 		}
 	}
 	if started || depth != 0 || lexer.quoted() {
+		//nolint:staticcheck // ST1005: 专有名词开头，保持既有错误文案
 		return nil, fmt.Errorf("Caddyfile 引号或大括号不完整")
 	}
 	return result, nil

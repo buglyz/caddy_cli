@@ -151,7 +151,7 @@ func (a *App) applyImportedBlocks(blocks []caddyBlock, merge bool) error {
 	if err := finalizeRestoreItems(items); err != nil {
 		return err
 	}
-	fmt.Fprintln(a.Out, "导入完成")
+	_, _ = fmt.Fprintln(a.Out, "导入完成")
 	return nil
 }
 

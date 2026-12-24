@@ -30,7 +30,7 @@ func (a *App) withLock(fn func() error) error {
 		return fmt.Errorf("打开操作锁: %w", err)
 	}
 	file := os.NewFile(uintptr(fd), a.Paths.Lock)
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	var lockStat syscall.Stat_t
 	if err := syscall.Fstat(fd, &lockStat); err != nil || lockStat.Uid != uint32(os.Geteuid()) {
 		if err != nil {
@@ -56,7 +56,7 @@ func (a *App) withLock(fn func() error) error {
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	defer syscall.Flock(fd, syscall.LOCK_UN)
+	defer func() { _ = syscall.Flock(fd, syscall.LOCK_UN) }()
 	return fn()
 }
 
@@ -77,7 +77,7 @@ func (a *App) mutate(action string, fn func() error) error {
 			}
 			return err
 		}
-		fmt.Fprintf(a.Out, "已保存回滚快照: %s\n", filepath.Base(snapshot))
+		_, _ = fmt.Fprintf(a.Out, "已保存回滚快照: %s\n", filepath.Base(snapshot))
 		return nil
 	})
 }

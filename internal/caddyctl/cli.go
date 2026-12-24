@@ -49,7 +49,7 @@ func (a *App) Run(args []string) error {
 	}
 	if autoImportEligible(cmd, args) {
 		if err := a.maybeAutoImportExistingConfig(); err != nil {
-			fmt.Fprintf(a.Err, "警告: 首次自动导入失败: %v\n", err)
+			_, _ = fmt.Fprintf(a.Err, "警告: 首次自动导入失败: %v\n", err)
 		}
 	}
 	return spec.handler(a, cmd, args)
@@ -91,11 +91,11 @@ func (a *App) validateCommand() error {
 	if err := a.validate(data); err != nil {
 		return err
 	}
-	fmt.Fprintln(a.Out, "配置校验通过")
+	_, _ = fmt.Fprintln(a.Out, "配置校验通过")
 	if err := a.assertManaged(); err != nil {
-		fmt.Fprintf(a.Out, "警告: %v\n", err)
+		_, _ = fmt.Fprintf(a.Out, "警告: %v\n", err)
 	} else {
-		fmt.Fprintln(a.Out, "live Caddyfile 与 sites.d/globals.d 渲染一致")
+		_, _ = fmt.Fprintln(a.Out, "live Caddyfile 与 sites.d/globals.d 渲染一致")
 	}
 	return nil
 }
@@ -184,7 +184,7 @@ func (a *App) setTimeout(args []string) error {
 		return fmt.Errorf("用法: c timeout [秒|default]")
 	}
 	if len(args) == 0 {
-		fmt.Fprintf(a.Out, "当前服务超时: %ds\n", a.State.Timeout)
+		_, _ = fmt.Fprintf(a.Out, "当前服务超时: %ds\n", a.State.Timeout)
 		return nil
 	}
 	value := args[0]
@@ -204,7 +204,7 @@ func (a *App) setUpstreamMode(args []string) error {
 		return fmt.Errorf("用法: c upstream-mode [warn|strict]")
 	}
 	if len(args) == 0 {
-		fmt.Fprintf(a.Out, "当前上游健康检查模式: %s\n", a.State.UpstreamMode)
+		_, _ = fmt.Fprintf(a.Out, "当前上游健康检查模式: %s\n", a.State.UpstreamMode)
 		return nil
 	}
 	if args[0] != "warn" && args[0] != "strict" {
@@ -222,7 +222,7 @@ func (a *App) setEmail(args []string) error {
 	if len(args) > 0 {
 		email = strings.TrimSpace(args[0])
 	} else {
-		fmt.Fprint(a.Out, "请输入邮箱（回车清空）: ")
+		_, _ = fmt.Fprint(a.Out, "请输入邮箱（回车清空）: ")
 		scanner := bufio.NewScanner(a.In)
 		if !scanner.Scan() {
 			if err := scanner.Err(); err != nil {
@@ -266,7 +266,7 @@ func (a *App) setKind(args []string, cmd string) error {
 // usageLine 打印单命令用法；无专属用法时回退主帮助。
 func (a *App) usageLine(cmd string) error {
 	if usage, ok := commandUsage(cmd); ok {
-		fmt.Fprintln(a.Out, usage)
+		_, _ = fmt.Fprintln(a.Out, usage)
 	} else {
 		a.help()
 	}

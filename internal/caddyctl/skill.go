@@ -27,7 +27,7 @@ func (a *App) skillCommand(args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(a.Out, "已安装 skill 文档: %s\n", path)
+		_, _ = fmt.Fprintf(a.Out, "已安装 skill 文档: %s\n", path)
 		return nil
 	default:
 		return fmt.Errorf("用法: c skill [install]")

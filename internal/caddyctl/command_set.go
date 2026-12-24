@@ -184,12 +184,12 @@ func (a *App) updateSite(site siteFile, flags setFlags, kind SiteKind) error {
 	}
 	if strings.TrimSpace(extras) != "" {
 		block = injectCustomDirectives(block, extras)
-		fmt.Fprintln(a.Out, "已保留站点自定义指令（header/basic_auth/log）")
+		_, _ = fmt.Fprintln(a.Out, "已保留站点自定义指令（header/basic_auth/log）")
 	}
 	if err := a.commitSite(site.Path, []byte(block)); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "已更新站点: %s\n", opts.Label)
+	_, _ = fmt.Fprintf(a.Out, "已更新站点: %s\n", opts.Label)
 	return nil
 }
 
@@ -213,6 +213,7 @@ func validateSetFlags(flags setFlags, kind SiteKind) error {
 		}
 	case SiteEmby:
 		if flags.portSeen || flags.pathSeen || flags.rootSeen || flags.spa != nil || flags.allowSeen || flags.open || flags.stream != nil {
+			//nolint:staticcheck // ST1005: 专有名词开头，保持既有错误文案
 			return fmt.Errorf("Emby 站点仅支持 --target、--http、--https 和 --dns-only（流式默认开启）")
 		}
 	case SiteGateway:
