@@ -81,7 +81,7 @@ func (a *App) cloudflareCommand(args []string) error {
 }
 
 func (a *App) changeCloudflareEnv(content []byte) error {
-	err := withFileRollback(a.Paths.CloudflareEnv, content, 0o600, a.apply, func(hadOld bool, rbErr error) {
+	stage, err := withFileRollback(a.Paths.CloudflareEnv, content, 0o600, a.apply, func(hadOld bool, rbErr error) {
 		if hadOld {
 			fmt.Fprintf(a.Err, "警告: 恢复 cloudflare.env 失败: %v\n", rbErr)
 		} else {
@@ -89,7 +89,10 @@ func (a *App) changeCloudflareEnv(content []byte) error {
 		}
 	})
 	if err != nil {
-		return fmt.Errorf("应用 Cloudflare 设置失败，已恢复环境文件: %w", err)
+		if stage == rollbackStageApply {
+			return fmt.Errorf("应用 Cloudflare 设置失败，已恢复环境文件: %w", err)
+		}
+		return err
 	}
 	return nil
 }

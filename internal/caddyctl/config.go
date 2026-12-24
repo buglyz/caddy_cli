@@ -68,7 +68,7 @@ func (a *App) apply() error {
 	if err := a.validate(rendered); err != nil {
 		return err
 	}
-	err = withFileRollback(a.Paths.Caddyfile, rendered, 0o644, a.reload, func(hadOld bool, rbErr error) {
+	stage, err := withFileRollback(a.Paths.Caddyfile, rendered, 0o644, a.reload, func(hadOld bool, rbErr error) {
 		if hadOld {
 			fmt.Fprintf(a.Err, "警告: 恢复 live Caddyfile 失败: %v\n", rbErr)
 		} else {
@@ -76,7 +76,14 @@ func (a *App) apply() error {
 		}
 	})
 	if err != nil {
-		return fmt.Errorf("重载失败，已恢复 live Caddyfile: %w", err)
+		switch stage {
+		case rollbackStageApply:
+			return fmt.Errorf("重载失败，已恢复 live Caddyfile: %w", err)
+		case rollbackStageWrite:
+			return fmt.Errorf("应用配置: %w", err)
+		default:
+			return err
+		}
 	}
 	return nil
 }

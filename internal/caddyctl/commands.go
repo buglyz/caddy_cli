@@ -243,8 +243,8 @@ var commandRegistry = []commandSpec{
 		name: "version", aliases: []string{"--version"},
 		usage: "用法: c version", noArgs: true, readOnly: alwaysReadOnly, autoImport: neverAutoImport,
 		handler: func(a *App, _ string, _ []string) error {
-			_, err := fmt.Fprintln(a.Out, Version)
-			return err
+			_, _ = fmt.Fprintln(a.Out, Version)
+			return nil
 		},
 	},
 }

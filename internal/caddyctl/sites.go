@@ -163,7 +163,7 @@ func (a *App) commitSite(path string, data []byte) error {
 	if strings.HasSuffix(path, ".disabled") {
 		applyFn = func() error { return nil }
 	}
-	err := withFileRollback(path, data, 0o644, applyFn, func(hadOld bool, rbErr error) {
+	stage, err := withFileRollback(path, data, 0o644, applyFn, func(hadOld bool, rbErr error) {
 		if hadOld {
 			fmt.Fprintf(a.Err, "警告: 恢复站点文件 %s 失败: %v\n", path, rbErr)
 		} else {
@@ -171,7 +171,10 @@ func (a *App) commitSite(path string, data []byte) error {
 		}
 	})
 	if err != nil {
-		return fmt.Errorf("配置应用失败，已回滚站点文件: %w", err)
+		if stage == rollbackStageApply {
+			return fmt.Errorf("配置应用失败，已回滚站点文件: %w", err)
+		}
+		return err
 	}
 	return nil
 }
