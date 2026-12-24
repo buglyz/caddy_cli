@@ -2,9 +2,82 @@ package caddyctl
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 )
+
+type setFlags struct {
+	query, port, path, root, target, allow string
+	scheme, spa, stream                    *string
+	dnsTLS, open, allowSeen                bool
+	portSeen, pathSeen, rootSeen           bool
+	targetSeen                             bool
+}
+
+func parseSetFlags(args []string, command string) (setFlags, error) {
+	var result setFlags
+	if len(args) == 0 {
+		return result, fmt.Errorf("用法: c %s <域名> [参数]", command)
+	}
+	result.query = args[0]
+	for i := 1; i < len(args); i++ {
+		arg := args[i]
+		switch arg {
+		case "--http", "--no-ssl":
+			v := "http"
+			result.scheme = &v
+		case "--https":
+			v := "https"
+			result.scheme = &v
+		case "--spa":
+			v := "on"
+			result.spa = &v
+		case "--no-spa":
+			v := "off"
+			result.spa = &v
+		case "--stream":
+			v := "on"
+			result.stream = &v
+		case "--no-stream":
+			v := "off"
+			result.stream = &v
+		case "--dns-only":
+			result.dnsTLS = true
+		case "--unsafe-open-proxy":
+			result.open = true
+		case "--port", "--path", "--root", "--target", "--allow":
+			if i+1 >= len(args) {
+				return result, fmt.Errorf("%s 需要参数", arg)
+			}
+			i++
+			switch arg {
+			case "--port":
+				result.port, result.portSeen = args[i], true
+			case "--path":
+				result.path, result.pathSeen = args[i], true
+			case "--root":
+				result.root, result.rootSeen = args[i], true
+			case "--target":
+				result.target, result.targetSeen = args[i], true
+			case "--allow":
+				result.allow, result.allowSeen = args[i], true
+			}
+		default:
+			return result, fmt.Errorf("未知 %s 参数: %s", command, arg)
+		}
+	}
+	if result.open && result.allowSeen {
+		return result, fmt.Errorf("--allow 与 --unsafe-open-proxy 不能同时使用")
+	}
+	if result.dnsTLS && result.scheme != nil && *result.scheme == "http" {
+		return result, fmt.Errorf("--dns-only 不能与 --http 或 --no-ssl 同时使用")
+	}
+	return result, nil
+}
+
+func (flags setFlags) hasChanges() bool {
+	return flags.scheme != nil || flags.spa != nil || flags.stream != nil || flags.dnsTLS || flags.open || flags.allowSeen ||
+		flags.portSeen || flags.pathSeen || flags.rootSeen || flags.targetSeen
+}
 
 func (a *App) setSite(args []string) error {
 	flags, err := parseSetFlags(args, "set")
@@ -168,72 +241,63 @@ func validateSetFlags(flags setFlags, kind SiteKind) error {
 	return nil
 }
 
-var templateDirectiveRE = regexp.MustCompile(`^(?:encode\b|reverse_proxy\b|uri\s+strip_prefix\b|tls\b|file_server\b|try_files\b|root\s+\*|request_body\b|route\b|respond\b|@path_|handle\b|rewrite\b|transport\b|header_up\s+(?:Host|X-Real-IP)\b|header_down\b|flush_interval\b|to\b)`)
-
-func extractCustomDirectives(data string) string {
-	// 使用 caddyLexer 正确解析引号/注释,避免缩进启发式。
-	// 只提取站点块(depth=1)中非模板指令的行及其嵌套块。
-	lines := strings.Split(data, "\n")
-	if len(lines) < 3 {
-		return ""
+func mergeSetFlags(opts SiteOptions, flags setFlags) (SiteOptions, error) {
+	if flags.scheme != nil {
+		opts.Scheme = *flags.scheme
 	}
-	var lexer caddyLexer
-	depth := 0
-	var out []string
-	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		clean := lexer.code(line)
-		trimmed := strings.TrimSpace(clean)
-		delta := strings.Count(clean, "{") - strings.Count(clean, "}")
-		before := depth
-		depth += delta
-		if trimmed == "" || trimmed == "}" || before == 0 {
-			continue
+	if opts.Scheme == "http" {
+		opts.DNSTLS = false
+	} else if flags.dnsTLS {
+		opts.DNSTLS = true
+	}
+	if flags.portSeen {
+		if !validPort(flags.port) {
+			return opts, fmt.Errorf("端口不合法")
 		}
-		if before == 1 && !templateDirectiveRE.MatchString(trimmed) {
-			// 非模板指令:收集该行及其后续嵌套块,直到站点块外。
-			out = append(out, line)
-			for depth > 1 && i+1 < len(lines) {
-				i++
-				nested := lines[i]
-				out = append(out, nested)
-				nestedClean := lexer.code(nested)
-				depth += strings.Count(nestedClean, "{") - strings.Count(nestedClean, "}")
+		opts.Port = flags.port
+	}
+	if flags.pathSeen {
+		switch flags.path {
+		case "none", "off", "disable":
+			opts.Path = ""
+		default:
+			flags.path = normalizePathPrefix(flags.path)
+			if !validPathPrefix(flags.path) {
+				return opts, fmt.Errorf("路径前缀不合法")
 			}
-			continue
+			opts.Path = flags.path
 		}
 	}
-	return strings.Join(out, "\n")
-}
-func whitelistCustomDirectives(extras string) string {
-	// 同样使用 caddyLexer 追踪引号,避免块内引号含 { } 时深度计数错乱。
-	var lexer caddyLexer
-	var out []string
-	lines := strings.Split(extras, "\n")
-	for i := 0; i < len(lines); i++ {
-		line := lines[i]
-		clean := lexer.code(line)
-		trimmed := strings.TrimSpace(clean)
-		if strings.HasPrefix(trimmed, "header ") || strings.HasPrefix(trimmed, "basic_auth ") ||
-			strings.HasPrefix(trimmed, "basicauth ") || strings.HasPrefix(trimmed, "log ") {
-			out = append(out, line)
-			depth := strings.Count(clean, "{") - strings.Count(clean, "}")
-			for depth > 0 && i+1 < len(lines) {
-				i++
-				nested := lines[i]
-				out = append(out, nested)
-				depth += strings.Count(lexer.code(nested), "{") - strings.Count(lexer.code(nested), "}")
-			}
+	if flags.rootSeen {
+		if !validStaticRoot(flags.root) {
+			return opts, fmt.Errorf("静态目录不合法")
 		}
+		opts.Root = flags.root
 	}
-	return strings.Join(out, "\n")
-}
-
-func injectCustomDirectives(block, extras string) string {
-	trimmed := strings.TrimRight(block, "\n")
-	index := strings.LastIndex(trimmed, "}")
-	if index < 0 {
-		return block
+	if flags.targetSeen {
+		if !strings.Contains(flags.target, "://") {
+			flags.target = opts.Scheme + "://" + flags.target
+		}
+		if !validProxyTarget(flags.target) {
+			return opts, fmt.Errorf("目标地址不合法")
+		}
+		opts.Target = flags.target
 	}
-	return trimmed[:index] + strings.TrimRight(extras, "\n") + "\n" + trimmed[index:] + "\n"
+	if flags.spa != nil {
+		opts.SPA = *flags.spa == "on"
+	}
+	if flags.stream != nil {
+		opts.Stream = *flags.stream == "on"
+	}
+	if flags.allowSeen {
+		allow, err := parseGatewayAllow(flags.allow)
+		if err != nil {
+			return opts, err
+		}
+		opts.Allow, opts.UnsafeGateway = allow, false
+	}
+	if flags.open {
+		opts.Allow, opts.UnsafeGateway = nil, true
+	}
+	return opts, nil
 }

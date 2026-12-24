@@ -1,11 +1,9 @@
 package caddyctl
 
 import (
-	"context"
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -15,6 +13,7 @@ import (
 
 var (
 	managedImportRE   = regexp.MustCompile(`(?m)^\s*import\s+.*sites\.d`)
+	tlsFilesRE        = regexp.MustCompile(`(?m)^\s*tls\s+("(?:\\.|[^"])+"|\S+)\s+("(?:\\.|[^"])+"|\S+)\s*$`)
 	nginxServerNameRE = regexp.MustCompile(`(?m)^\s*server_name\s+([^;]+);`)
 )
 
@@ -85,8 +84,6 @@ func (a *App) doctorRuntime(rendered []byte) {
 	a.doctorNginxCoverage(rendered)
 }
 
-var tlsFilesRE = regexp.MustCompile(`(?m)^\s*tls\s+("(?:\\.|[^"])+"|\S+)\s+("(?:\\.|[^"])+"|\S+)\s*$`)
-
 func (a *App) doctorTLSFiles(rendered []byte) {
 	fmt.Fprintln(a.Out, "\n===== TLS 文件引用 =====")
 	matches := tlsFilesRE.FindAllSubmatch(rendered, -1)
@@ -145,33 +142,4 @@ func (a *App) doctorNginxCoverage(rendered []byte) {
 	}
 	sort.Strings(names)
 	fmt.Fprintf(a.Out, "[WARN] 未迁移的 nginx server_name: %s\n", strings.Join(names, ", "))
-}
-
-func (a *App) printCertificateLogs() {
-	if a.Paths.Root != "" {
-		return
-	}
-	if _, err := exec.LookPath("journalctl"); err != nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	data, err := exec.CommandContext(ctx, "journalctl", "-u", "caddy", "-n", "300", "--no-pager").Output()
-	if err != nil {
-		return
-	}
-	var matching []string
-	for _, line := range strings.Split(string(data), "\n") {
-		lower := strings.ToLower(line)
-		if strings.Contains(lower, "acme") || strings.Contains(lower, "certificate") || strings.Contains(lower, "tls") || strings.Contains(lower, "challenge") {
-			matching = append(matching, line)
-		}
-	}
-	if len(matching) > 20 {
-		matching = matching[len(matching)-20:]
-	}
-	if len(matching) > 0 {
-		fmt.Fprintln(a.Out, "\n===== 最近证书相关日志（最多20行） =====")
-		fmt.Fprintln(a.Out, strings.Join(matching, "\n"))
-	}
 }
