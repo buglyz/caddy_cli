@@ -24,8 +24,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
       - name: Format, test, race and vet
-        run: make check
+        run: make fmt-check test race vet
 
   build:
     needs: quality
