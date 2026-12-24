@@ -12,53 +12,6 @@ func commandUsage(cmd string) (string, bool) {
 	return usage, ok
 }
 
-var commandUsageMap = map[string]string{
-	"list": "用法: c list", "ls": "用法: c list",
-	"list-emby": "用法: c list-emby", "emby-list": "用法: c list-emby",
-	"add":         "用法: c add <域名> <端口> [--path <前缀>] [--stream] 或 c add <域名> --target <URL> [--stream] [--http|--https] [--dns-only] [--skip-dns-check]",
-	"add-static":  "用法: c add-static <域名> <目录> [--spa] [--http|--https] [--dns-only] [--skip-dns-check]",
-	"static":      "用法: c add-static <域名> <目录> [--spa]",
-	"add-emby":    "用法: c add-emby <域名> <目标> [--http|--https] [--dns-only] [--skip-dns-check]",
-	"emby":        "用法: c add-emby <域名> <目标>",
-	"add-gateway": "用法: c add-gateway <域名> --allow <host:port,...> [--unsafe-open-proxy] [--http|--https] [--dns-only] [--skip-dns-check]",
-	"gateway":     "用法: c add-gateway <域名> --allow <host:port,...>",
-	"set":         "用法: c set <域名> [--port|--path|--root|--target|--stream|--no-stream|--spa|--no-spa|--http|--https|--dns-only]",
-	"set-static":  "用法: c set-static <域名> [--root <目录>] [--spa|--no-spa] [--http|--https] [--dns-only]",
-	"set-emby":    "用法: c set-emby <域名> [--target <地址>] [--http|--https] [--dns-only]",
-	"set-gateway": "用法: c set-gateway <域名> [--allow <列表>|--unsafe-open-proxy] [--http|--https] [--dns-only]",
-	"rm":          "用法: c rm <域名>", "del": "用法: c rm <域名>", "delete": "用法: c rm <域名>",
-	"rm-emby": "用法: c rm-emby <域名>", "del-emby": "用法: c rm-emby <域名>", "delete-emby": "用法: c rm-emby <域名>",
-	"enable":        "用法: c enable <域名>",
-	"disable":       "用法: c disable <域名>",
-	"email":         "用法: c email [邮箱]",
-	"timeout":       "用法: c timeout [秒|default]",
-	"upstream-mode": "用法: c upstream-mode [warn|strict]",
-	"validate":      "用法: c validate", "check": "用法: c validate",
-	"apply": "用法: c apply", "reload": "用法: c apply",
-	"config": "用法: c config", "cat": "用法: c config",
-	"snapshots": "用法: c snapshots [数量|all]", "snapshot": "用法: c snapshots [数量|all]",
-	"undo":  "用法: c undo [快照ID]",
-	"start": "用法: c start", "restart": "用法: c restart", "stop": "用法: c stop",
-	"status":       "用法: c status",
-	"logs":         "用法: c logs",
-	"doctor":       "用法: c doctor（别名 check-env）",
-	"check-env":    "用法: c doctor",
-	"cert-check":   "用法: c cert-check <域名>",
-	"import":       "用法: c import [--merge] [--force] [Caddyfile路径]",
-	"cloudflare":   "用法: c cloudflare set|check|remove",
-	"cf":           "用法: c cloudflare set|check|remove",
-	"update":       "用法: c update [--latest|--ref <release-tag>] [--binary]",
-	"install":      "用法: c install [--cloudflare]",
-	"install-self": "用法: c install-self",
-	"self-install": "用法: c install-self",
-	"skill":        "用法: c skill [install]",
-	"version":      "用法: c version",
-	"--version":    "用法: c version",
-	"help":         "用法: c help",
-	"-h":           "用法: c help",
-	"--help":       "用法: c help",
-}
-
 func (a *App) help() {
 	fmt.Fprint(a.Out, `用法:
   c <命令> [参数]

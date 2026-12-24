@@ -25,21 +25,17 @@ func (a *App) Run(args []string) error {
 		a.help()
 		return nil
 	}
-	if !knownCommand(cmd) {
+	spec, ok := commandIndex[cmd]
+	if !ok {
 		return fmt.Errorf("未知命令: %s", cmd)
 	}
 	if isHelpFlag(args) {
-		if usage, ok := commandUsage(cmd); ok {
-			fmt.Fprintln(a.Out, usage)
-		} else {
-			a.help()
-		}
-		return nil
+		return a.usageLine(cmd)
 	}
-	if noArgCommand(cmd) && len(args) > 0 {
+	if spec.noArgs && len(args) > 0 {
 		return fmt.Errorf("用法: c %s", cmd)
 	}
-	readOnly := readOnlyCommand(cmd, args) || cloudflareReadOnly(cmd, args) || skillReadOnly(cmd, args)
+	readOnly := spec.readOnly != nil && spec.readOnly(args)
 	if !readOnly && os.Geteuid() != 0 && a.Paths.Root == "" {
 		return fmt.Errorf("请用 root 或 sudo 运行，例如: sudo c")
 	}
@@ -56,215 +52,89 @@ func (a *App) Run(args []string) error {
 			fmt.Fprintf(a.Err, "警告: 首次自动导入失败: %v\n", err)
 		}
 	}
-	switch cmd {
-	case "list", "ls":
-		return a.listSites(false)
-	case "list-emby", "emby-list":
-		return a.listSites(true)
-	case "add":
-		if len(args) == 0 {
-			return a.usageLine("add")
-		}
-		return a.mutate("add", func() error { return a.addProxy(args) })
-	case "add-static", "static":
-		if len(args) == 0 {
-			return a.usageLine("add-static")
-		}
-		return a.mutate("add-static", func() error { return a.addStatic(args) })
-	case "add-emby", "emby":
-		if len(args) == 0 {
-			return a.usageLine("add-emby")
-		}
-		return a.mutate("add-emby", func() error { return a.addEmby(args) })
-	case "add-gateway", "gateway":
-		if len(args) == 0 {
-			return a.usageLine("add-gateway")
-		}
-		return a.mutate("add-gateway", func() error { return a.addGateway(args) })
-	case "set", "set-static", "set-emby", "set-gateway":
-		if len(args) == 0 || strings.HasPrefix(args[0], "--") {
-			return a.usageLine(cmd)
-		}
-		if len(args) == 1 {
-			return fmt.Errorf("用法: c %s <域名> [参数]", cmd)
-		}
-		return a.mutate(cmd, func() error { return a.setKind(args, cmd) })
-	case "rm", "del", "delete":
-		if len(args) == 0 {
-			query, err := a.readRequiredInput("输入要删除的站点地址: ")
-			if err != nil {
-				return err
-			}
-			args = []string{query}
-		}
-		return a.mutate("rm", func() error { return a.removeSite(args) })
-	case "rm-emby", "del-emby", "delete-emby":
-		if len(args) == 0 {
-			query, err := a.readRequiredInput("输入要删除的 Emby 配置域名: ")
-			if err != nil {
-				return err
-			}
-			args = []string{query}
-		}
-		return a.mutate("rm-emby", func() error { return a.removeEmbySite(args) })
-	case "enable", "disable":
-		if len(args) == 0 {
-			query, err := a.readRequiredInput("输入要切换状态的站点地址: ")
-			if err != nil {
-				return err
-			}
-			args = []string{query}
-		}
-		return a.mutate(cmd, func() error { return a.toggleSite(args, cmd == "enable") })
-	case "email":
-		return a.mutate("email", func() error { return a.setEmail(args) })
-	case "timeout":
-		if len(args) == 0 {
-			return a.setTimeout(args)
-		}
-		return a.mutate("timeout", func() error { return a.setTimeout(args) })
-	case "upstream-mode":
-		if len(args) == 0 {
-			return a.setUpstreamMode(args)
-		}
-		return a.mutate("upstream-mode", func() error { return a.setUpstreamMode(args) })
-	case "validate", "check":
-		data, err := a.renderManaged()
+	return spec.handler(a, cmd, args)
+}
+
+func (a *App) runAddCommand(name string, args []string, fn func([]string) error) error {
+	if len(args) == 0 {
+		return a.usageLine(name)
+	}
+	return a.mutate(name, func() error { return fn(args) })
+}
+
+func (a *App) runSetCommand(cmd string, args []string) error {
+	if len(args) == 0 || strings.HasPrefix(args[0], "--") {
+		return a.usageLine(cmd)
+	}
+	if len(args) == 1 {
+		return fmt.Errorf("用法: c %s <域名> [参数]", cmd)
+	}
+	return a.mutate(cmd, func() error { return a.setKind(args, cmd) })
+}
+
+func (a *App) runPromptedMutate(action, prompt string, args []string, fn func([]string) error) error {
+	if len(args) == 0 {
+		query, err := a.readRequiredInput(prompt)
 		if err != nil {
 			return err
 		}
-		if err := a.validate(data); err != nil {
-			return err
-		}
-		fmt.Fprintln(a.Out, "配置校验通过")
-		if err := a.assertManaged(); err != nil {
-			fmt.Fprintf(a.Out, "警告: %v\n", err)
-		} else {
-			fmt.Fprintln(a.Out, "live Caddyfile 与 sites.d/globals.d 渲染一致")
-		}
-		return nil
-	case "apply", "reload":
-		return a.mutate("apply", a.apply)
-	case "config", "cat":
-		data, err := a.renderManaged()
-		if err != nil {
-			return err
-		}
-		_, err = a.Out.Write(data)
+		args = []string{query}
+	}
+	return a.mutate(action, func() error { return fn(args) })
+}
+
+func (a *App) validateCommand() error {
+	data, err := a.renderManaged()
+	if err != nil {
 		return err
-	case "snapshots", "snapshot":
-		if len(args) > 1 {
-			return fmt.Errorf("用法: c snapshots [数量|all]")
-		}
-		limit := ""
-		if len(args) > 0 {
-			limit = args[0]
-		}
-		return a.listSnapshots(limit)
-	case "undo":
-		if len(args) > 1 {
-			return fmt.Errorf("用法: c undo [快照ID]")
-		}
-		requested := "latest"
-		if len(args) > 0 {
-			requested = args[0]
-		}
-		return a.undo(requested)
-	case "start", "restart", "stop":
-		return a.serviceCommand(cmd)
-	case "status":
-		return a.serviceCommand("status")
-	case "logs":
-		return a.logs()
-	case "doctor", "check-env":
-		return a.doctor()
-	case "cert-check":
-		if len(args) == 0 {
-			domain, err := a.readRequiredInput("输入要诊断的域名: ")
-			if err != nil {
-				return err
-			}
-			args = []string{domain}
-		}
-		return a.certCheck(args)
-	case "import":
-		return a.importCommand(args)
-	case "cloudflare", "cf":
-		return a.cloudflareCommand(args)
-	case "update":
-		return a.withLock(func() error { return a.updateCommand(args) })
-	case "install-self", "self-install":
-		return a.withLock(func() error { return a.selfInstallCommand(args) })
-	case "install":
-		return a.withLock(func() error { return a.installCommand(args) })
-	case "skill":
-		return a.skillCommand(args)
-	case "version", "--version":
-		fmt.Fprintln(a.Out, Version)
-		return nil
+	}
+	if err := a.validate(data); err != nil {
+		return err
+	}
+	fmt.Fprintln(a.Out, "配置校验通过")
+	if err := a.assertManaged(); err != nil {
+		fmt.Fprintf(a.Out, "警告: %v\n", err)
+	} else {
+		fmt.Fprintln(a.Out, "live Caddyfile 与 sites.d/globals.d 渲染一致")
 	}
 	return nil
 }
 
 func autoImportEligible(cmd string, args []string) bool {
-	switch cmd {
-	case "version", "--version", "update", "install", "install-self", "self-install", "cloudflare", "cf":
-		return false
-	case "timeout", "upstream-mode":
-		return len(args) > 0
-	default:
+	spec, ok := commandIndex[cmd]
+	if !ok || spec.autoImport == nil {
 		return true
 	}
+	return spec.autoImport(args)
 }
 
 func noArgCommand(cmd string) bool {
-	switch cmd {
-	case "list", "ls", "list-emby", "emby-list", "validate", "check", "apply", "reload",
-		"config", "cat", "start", "restart", "stop", "status", "logs", "doctor", "check-env",
-		"version", "--version", "install-self", "self-install":
-		return true
-	default:
-		return false
-	}
+	spec, ok := commandIndex[cmd]
+	return ok && spec.noArgs
 }
 
 func cloudflareReadOnly(cmd string, args []string) bool {
-	if cmd != "cloudflare" && cmd != "cf" {
-		return false
-	}
-	return len(args) == 0 || args[0] == "" || args[0] == "status" || args[0] == "show" || args[0] == "check"
+	spec, ok := commandIndex[cmd]
+	return ok && spec.name == "cloudflare" && spec.readOnly != nil && spec.readOnly(args)
 }
 
 // skillReadOnly：`c skill`（打印内嵌手册）只读；`c skill install` 写文件需要 root。
 func skillReadOnly(cmd string, args []string) bool {
-	return cmd == "skill" && len(args) == 0
+	spec, ok := commandIndex[cmd]
+	return ok && spec.name == "skill" && spec.readOnly != nil && spec.readOnly(args)
 }
 
 func readOnlyCommand(cmd string, args []string) bool {
-	switch cmd {
-	case "list", "ls", "list-emby", "emby-list", "status", "logs", "snapshots", "snapshot", "config", "cat", "validate", "check", "doctor", "check-env", "cert-check", "version", "--version":
-		return true
-	case "timeout", "upstream-mode":
-		return len(args) == 0
-	default:
+	spec, ok := commandIndex[cmd]
+	if !ok || spec.name == "cloudflare" || spec.name == "skill" || spec.readOnly == nil {
 		return false
 	}
+	return spec.readOnly(args)
 }
 
 func knownCommand(cmd string) bool {
-	switch cmd {
-	case "list", "ls", "list-emby", "emby-list",
-		"add", "add-static", "static", "add-emby", "emby", "add-gateway", "gateway",
-		"set", "set-static", "set-emby", "set-gateway",
-		"rm", "del", "delete", "rm-emby", "del-emby", "delete-emby", "enable", "disable",
-		"email", "timeout", "upstream-mode", "validate", "check", "apply", "reload",
-		"config", "cat", "snapshots", "snapshot", "undo", "start", "restart", "stop", "status", "logs",
-		"doctor", "check-env", "cert-check", "import", "cloudflare", "cf", "update",
-		"install", "install-self", "self-install", "version", "--version", "skill":
-		return true
-	default:
-		return false
-	}
+	_, ok := commandIndex[cmd]
+	return ok
 }
 
 func (a *App) setTimeout(args []string) error {
