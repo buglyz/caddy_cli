@@ -13,12 +13,10 @@ type commandSpec struct {
 	handler    func(a *App, cmd string, args []string) error
 }
 
-func alwaysReadOnly(_ []string) bool    { return true }
-func noArgsReadOnly(args []string) bool { return len(args) == 0 }
-func neverAutoImport(_ []string) bool   { return false }
-func hasArgsAutoImport(args []string) bool {
-	return len(args) > 0
-}
+func alwaysReadOnly(_ []string) bool       { return true }
+func noArgsReadOnly(args []string) bool    { return len(args) == 0 }
+func neverAutoImport(_ []string) bool      { return false }
+func hasArgsAutoImport(args []string) bool { return len(args) > 0 }
 
 func isCloudflareReadOnlyArgs(args []string) bool {
 	return len(args) == 0 || args[0] == "" || args[0] == "status" || args[0] == "show" || args[0] == "check"
@@ -150,42 +148,17 @@ var commandRegistry = []commandSpec{
 	{
 		name: "config", aliases: []string{"cat"},
 		usage: "用法: c config", noArgs: true, readOnly: alwaysReadOnly,
-		handler: func(a *App, _ string, _ []string) error {
-			data, err := a.renderManaged()
-			if err != nil {
-				return err
-			}
-			_, err = a.Out.Write(data)
-			return err
-		},
+		handler: func(a *App, _ string, _ []string) error { return a.configCommand() },
 	},
 	{
 		name: "snapshots", aliases: []string{"snapshot"},
 		usage: "用法: c snapshots [数量|all]", readOnly: alwaysReadOnly,
-		handler: func(a *App, _ string, args []string) error {
-			if len(args) > 1 {
-				return fmt.Errorf("用法: c snapshots [数量|all]")
-			}
-			limit := ""
-			if len(args) > 0 {
-				limit = args[0]
-			}
-			return a.listSnapshots(limit)
-		},
+		handler: func(a *App, _ string, args []string) error { return a.snapshotsCommand(args) },
 	},
 	{
-		name:  "undo",
-		usage: "用法: c undo [快照ID]",
-		handler: func(a *App, _ string, args []string) error {
-			if len(args) > 1 {
-				return fmt.Errorf("用法: c undo [快照ID]")
-			}
-			requested := "latest"
-			if len(args) > 0 {
-				requested = args[0]
-			}
-			return a.undo(requested)
-		},
+		name:    "undo",
+		usage:   "用法: c undo [快照ID]",
+		handler: func(a *App, _ string, args []string) error { return a.undoCommand(args) },
 	},
 	{
 		name:  "start",
@@ -222,16 +195,7 @@ var commandRegistry = []commandSpec{
 	{
 		name:  "cert-check",
 		usage: "用法: c cert-check <域名>", readOnly: alwaysReadOnly,
-		handler: func(a *App, _ string, args []string) error {
-			if len(args) == 0 {
-				domain, err := a.readRequiredInput("输入要诊断的域名: ")
-				if err != nil {
-					return err
-				}
-				args = []string{domain}
-			}
-			return a.certCheck(args)
-		},
+		handler: func(a *App, _ string, args []string) error { return a.certCheckCommand(args) },
 	},
 	{
 		name:    "import",

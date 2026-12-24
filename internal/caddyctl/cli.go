@@ -100,6 +100,48 @@ func (a *App) validateCommand() error {
 	return nil
 }
 
+func (a *App) configCommand() error {
+	data, err := a.renderManaged()
+	if err != nil {
+		return err
+	}
+	_, err = a.Out.Write(data)
+	return err
+}
+
+func (a *App) snapshotsCommand(args []string) error {
+	if len(args) > 1 {
+		return fmt.Errorf("用法: c snapshots [数量|all]")
+	}
+	limit := ""
+	if len(args) > 0 {
+		limit = args[0]
+	}
+	return a.listSnapshots(limit)
+}
+
+func (a *App) undoCommand(args []string) error {
+	if len(args) > 1 {
+		return fmt.Errorf("用法: c undo [快照ID]")
+	}
+	requested := "latest"
+	if len(args) > 0 {
+		requested = args[0]
+	}
+	return a.undo(requested)
+}
+
+func (a *App) certCheckCommand(args []string) error {
+	if len(args) == 0 {
+		domain, err := a.readRequiredInput("输入要诊断的域名: ")
+		if err != nil {
+			return err
+		}
+		args = []string{domain}
+	}
+	return a.certCheck(args)
+}
+
 func autoImportEligible(cmd string, args []string) bool {
 	spec, ok := commandIndex[cmd]
 	if !ok || spec.autoImport == nil {
