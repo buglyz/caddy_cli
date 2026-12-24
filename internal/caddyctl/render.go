@@ -12,6 +12,22 @@ import (
 	"strings"
 )
 
+var (
+	sanitizeNameRE          = regexp.MustCompile(`[^A-Za-z0-9._-]`)
+	headerUpHostRE          = regexp.MustCompile(`(?m)^\s*header_up Host\s+(\S+)`)
+	fileServerRE            = regexp.MustCompile(`(?m)^\s*file_server(?:\s|$)`)
+	pathMatcherRE           = regexp.MustCompile(`(?m)^\s*@path_.* path `)
+	reverseProxyDirectiveRE = regexp.MustCompile(`(?m)^\s*reverse_proxy `)
+)
+
+type transportOptions struct {
+	tls                   bool
+	tlsServerName         string
+	tlsInsecureSkipVerify bool
+	dialTimeout           string
+	responseHeaderTimeout string
+}
+
 type SiteKind string
 
 const (
@@ -113,23 +129,17 @@ func renderSite(opts SiteOptions, kind SiteKind) (string, error) {
 		if host == "" {
 			return "", fmt.Errorf("无法解析目标主机: %s", opts.Target)
 		}
-		var transport strings.Builder
-		transport.WriteString("        transport http {\n")
-		if strings.HasPrefix(opts.Target, "https://") {
-			transport.WriteString("            tls\n")
-			transport.WriteString("            tls_server_name " + host + "\n")
-		}
-		transport.WriteString("            dial_timeout 5s\n")
-		transport.WriteString("            response_header_timeout 300s\n")
-		transport.WriteString("            keepalive 30s\n")
-		transport.WriteString("            keepalive_idle_conns 100\n")
-		transport.WriteString("            keepalive_idle_conns_per_host 10\n")
-		transport.WriteString("        }\n")
+		transport := transportBlock("        ", transportOptions{
+			tls:                   strings.HasPrefix(opts.Target, "https://"),
+			tlsServerName:         host,
+			dialTimeout:           "5s",
+			responseHeaderTimeout: "300s",
+		})
 		stream := ""
 		if opts.Stream {
 			stream = "        flush_interval -1\n"
 		}
-		return fmt.Sprintf("%s {\n    encode zstd gzip\n%s    reverse_proxy %s {\n        header_up Host %s\n%s%s    }\n}\n", label, tls, quoteCaddy(opts.Target), host, stream, transport.String()), nil
+		return fmt.Sprintf("%s {\n    encode zstd gzip\n%s    reverse_proxy %s {\n        header_up Host %s\n%s%s    }\n}\n", label, tls, quoteCaddy(opts.Target), host, stream, transport), nil
 	case SiteStatic:
 		spa := ""
 		if opts.SPA {
@@ -139,17 +149,12 @@ func renderSite(opts SiteOptions, kind SiteKind) (string, error) {
 	case SiteEmby:
 		// Emby 流媒体反代：flush_interval -1 关闭缓冲保证流式传输；
 		// keepalive 连接池复用上游 TCP，减少握手开销。
-		var transport string
-		if strings.HasPrefix(opts.Target, "https://") {
-			tlsLine := "            tls\n"
+		isHTTPS := strings.HasPrefix(opts.Target, "https://")
+		transport := transportBlock("        ", transportOptions{
+			tls: isHTTPS,
 			// 对内网 IP 地址的 HTTPS 上游，跳过 TLS 证书验证（自签证书场景）
-			if isIPHost(opts.Target) {
-				tlsLine = "            tls\n            tls_insecure_skip_verify\n"
-			}
-			transport = transportBlock("        ", tlsLine)
-		} else {
-			transport = transportBlock("        ", "")
-		}
+			tlsInsecureSkipVerify: isHTTPS && isIPHost(opts.Target),
+		})
 		return fmt.Sprintf("%s {\n%s    reverse_proxy %s {\n        header_up Host {upstream_hostport}\n%s        flush_interval -1\n    }\n}\n", label, tls, quoteCaddy(opts.Target), transport), nil
 	case SiteGateway:
 		return renderGateway(opts, tls)
@@ -161,7 +166,7 @@ func renderSite(opts SiteOptions, kind SiteKind) (string, error) {
 func formatLabels(label, scheme string) string {
 	parts := strings.Split(label, ",")
 	for i, part := range parts {
-		part = strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(part), "http://"), "https://"))
+		part = strings.TrimSpace(stripURLScheme(strings.TrimSpace(part)))
 		if scheme == "http" {
 			part = "http://" + part
 		}
@@ -172,13 +177,13 @@ func formatLabels(label, scheme string) string {
 
 func primaryLabel(label string) string {
 	first, _, _ := strings.Cut(label, ",")
-	return strings.TrimSpace(strings.TrimPrefix(strings.TrimPrefix(first, "http://"), "https://"))
+	return strings.TrimSpace(stripURLScheme(first))
 }
 
 func sanitizeName(value string) string {
 	replacer := strings.NewReplacer("/", "_", ":", "_", " ", "_", ",", "_")
 	value = replacer.Replace(value)
-	return regexp.MustCompile(`[^A-Za-z0-9._-]`).ReplaceAllString(value, "")
+	return sanitizeNameRE.ReplaceAllString(value, "")
 }
 
 func quoteCaddy(value string) string {
@@ -216,14 +221,13 @@ func remoteHost(target string) string {
 }
 
 func detectSite(data string) SiteKind {
-	headerUpHostRE := regexp.MustCompile(`(?m)^\s*header_up Host\s+(\S+)`)
 	switch {
 	// 注释可能被 import 重写丢弃，网关同时按内容特征（path_regexp 动态回源匹配器）识别。
 	case strings.Contains(data, "通用反代网关") || strings.Contains(data, "path_regexp"):
 		return SiteGateway
-	case regexp.MustCompile(`(?m)^\s*file_server(?:\s|$)`).MatchString(data):
+	case fileServerRE.MatchString(data):
 		return SiteStatic
-	case strings.Contains(data, "uri strip_prefix") && regexp.MustCompile(`(?m)^\s*@path_.* path `).MatchString(data):
+	case strings.Contains(data, "uri strip_prefix") && pathMatcherRE.MatchString(data):
 		return SitePath
 	case strings.Contains(data, "tls_server_name"):
 		return SiteRemote
@@ -231,7 +235,7 @@ func detectSite(data string) SiteKind {
 		return SiteEmby
 	case headerUpHostRE.MatchString(data):
 		return SiteRemote
-	case regexp.MustCompile(`(?m)^\s*reverse_proxy `).MatchString(data):
+	case reverseProxyDirectiveRE.MatchString(data):
 		return SiteProxy
 	default:
 		return SiteUnknown
@@ -261,17 +265,29 @@ func normalizeCaddyfile(data []byte) []byte {
 	return []byte(strings.TrimSpace(joined))
 }
 
-// transportBlock 生成 Caddyfile transport http 块（keepalive 连接池）。
-// insecure 为 true 时对内网 HTTPS 上游加 tls_insecure_skip_verify。
+// transportBlock 生成 Caddyfile transport http 块（TLS/SNI/超时与 keepalive 连接池）。
 // indent 为每行前导空格（外层调用者决定层级）。
-func transportBlock(indent string, tlsLine string) string {
-	out := indent + "transport http {\n"
-	if tlsLine != "" {
-		out += tlsLine
+func transportBlock(indent string, opts transportOptions) string {
+	var out strings.Builder
+	out.WriteString(indent + "transport http {\n")
+	if opts.tls {
+		out.WriteString(indent + "    tls\n")
+		if opts.tlsServerName != "" {
+			out.WriteString(indent + "    tls_server_name " + opts.tlsServerName + "\n")
+		}
+		if opts.tlsInsecureSkipVerify {
+			out.WriteString(indent + "    tls_insecure_skip_verify\n")
+		}
 	}
-	out += indent + "    keepalive 30s\n"
-	out += indent + "    keepalive_idle_conns 100\n"
-	out += indent + "    keepalive_idle_conns_per_host 10\n"
-	out += indent + "}\n"
-	return out
+	if opts.dialTimeout != "" {
+		out.WriteString(indent + "    dial_timeout " + opts.dialTimeout + "\n")
+	}
+	if opts.responseHeaderTimeout != "" {
+		out.WriteString(indent + "    response_header_timeout " + opts.responseHeaderTimeout + "\n")
+	}
+	out.WriteString(indent + "    keepalive 30s\n")
+	out.WriteString(indent + "    keepalive_idle_conns 100\n")
+	out.WriteString(indent + "    keepalive_idle_conns_per_host 10\n")
+	out.WriteString(indent + "}\n")
+	return out.String()
 }

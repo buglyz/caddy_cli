@@ -64,17 +64,13 @@ func emitGatewayRedirect(out *strings.Builder, matcher, name, pattern, target st
 func emitGatewayRoute(out *strings.Builder, matcher, name, pattern, rest, upstream, upstreamScheme, hostHeader, location string) {
 	fmt.Fprintf(out, "    @%s path_regexp %s %s\n    handle @%s {\n        rewrite * %s\n        reverse_proxy {\n            to %s\n", matcher, name, pattern, matcher, rest, upstream)
 	// keepalive 连接池：复用上游 TCP 连接，减少握手开销
-	if upstreamScheme == "https" {
-		tlsLine := "                tls\n"
+	isHTTPS := upstreamScheme == "https"
+	host, _, _ := net.SplitHostPort(upstream)
+	out.WriteString(transportBlock("            ", transportOptions{
+		tls: isHTTPS,
 		// 对内网 IP 地址的 HTTPS 上游，跳过 TLS 证书验证（自签证书场景）
-		host, _, _ := net.SplitHostPort(upstream)
-		if net.ParseIP(host) != nil {
-			tlsLine += "                tls_insecure_skip_verify\n"
-		}
-		out.WriteString(transportBlock("            ", tlsLine))
-	} else {
-		out.WriteString(transportBlock("            ", ""))
-	}
+		tlsInsecureSkipVerify: isHTTPS && net.ParseIP(host) != nil,
+	}))
 	gatewayBase := location
 	if schemeEnd := strings.Index(location, "://"); schemeEnd >= 0 {
 		if pathStart := strings.Index(location[schemeEnd+3:], "/"); pathStart >= 0 {

@@ -13,6 +13,11 @@ import (
 	"time"
 )
 
+var (
+	managedImportRE   = regexp.MustCompile(`(?m)^\s*import\s+.*sites\.d`)
+	nginxServerNameRE = regexp.MustCompile(`(?m)^\s*server_name\s+([^;]+);`)
+)
+
 func (a *App) doctorLayout() {
 	fmt.Fprintln(a.Out, "\n===== CLI / 布局 =====")
 	fmt.Fprintf(a.Out, "[INFO] Go CLI 版本: %s\n", Version)
@@ -28,7 +33,7 @@ func (a *App) doctorLayout() {
 		return
 	}
 	text := string(live)
-	if regexp.MustCompile(`(?m)^\s*import\s+.*sites\.d`).MatchString(text) || strings.Contains(text, "# managed by caddyctl") {
+	if managedImportRE.MatchString(text) || strings.Contains(text, "# managed by caddyctl") {
 		fmt.Fprintln(a.Out, "[OK] Caddyfile 使用标准 managed 布局")
 		return
 	}
@@ -116,14 +121,13 @@ func (a *App) doctorNginxCoverage(rendered []byte) {
 		fmt.Fprintln(a.Out, "[INFO] 未发现 nginx conf.d 站点")
 		return
 	}
-	nameRE := regexp.MustCompile(`(?m)^\s*server_name\s+([^;]+);`)
 	missing := map[string]bool{}
 	for _, file := range files {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			continue
 		}
-		for _, match := range nameRE.FindAllSubmatch(data, -1) {
+		for _, match := range nginxServerNameRE.FindAllSubmatch(data, -1) {
 			for _, name := range strings.Fields(string(match[1])) {
 				if name != "_" && !strings.Contains(string(rendered), name) {
 					missing[name] = true

@@ -287,7 +287,7 @@ func slugHeader(header string) string {
 	header = strings.TrimSpace(strings.Split(header, "{")[0])
 	// 剥离 scheme 前缀，保证 https://auto.fleey.de 与已存在的 auto.fleey.de.conf
 	// 命中同一个文件，否则 merge 时会生成第二个站点文件导致 ambiguous definition。
-	header = strings.TrimPrefix(strings.TrimPrefix(header, "https://"), "http://")
+	header = stripURLScheme(header)
 	header = strings.ReplaceAll(header, ",", "_")
 	header = strings.Trim(importSlugRE.ReplaceAllString(header, "_"), "_")
 	if header == "" {

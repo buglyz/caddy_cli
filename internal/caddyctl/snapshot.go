@@ -132,10 +132,10 @@ func (a *App) createSnapshot(action string) (string, error) {
 	return destination, nil
 }
 
-func (a *App) pruneSnapshots(keep int) {
-	entries, err := os.ReadDir(a.Paths.Snapshots)
+func listSnapshotIDs(dir string, reverse bool) ([]string, error) {
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return
+		return nil, err
 	}
 	var names []string
 	for _, entry := range entries {
@@ -143,7 +143,19 @@ func (a *App) pruneSnapshots(keep int) {
 			names = append(names, entry.Name())
 		}
 	}
-	sort.Strings(names)
+	if reverse {
+		sort.Sort(sort.Reverse(sort.StringSlice(names)))
+	} else {
+		sort.Strings(names)
+	}
+	return names, nil
+}
+
+func (a *App) pruneSnapshots(keep int) {
+	names, err := listSnapshotIDs(a.Paths.Snapshots, false)
+	if err != nil {
+		return
+	}
 	for len(names) > keep {
 		_ = os.RemoveAll(filepath.Join(a.Paths.Snapshots, names[0]))
 		names = names[1:]
@@ -161,17 +173,10 @@ func (a *App) snapshotPath(requested string) (string, error) {
 		}
 		return path, nil
 	}
-	entries, err := os.ReadDir(a.Paths.Snapshots)
+	names, err := listSnapshotIDs(a.Paths.Snapshots, false)
 	if err != nil {
 		return "", fmt.Errorf("读取快照目录: %w", err)
 	}
-	var names []string
-	for _, entry := range entries {
-		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
-			names = append(names, entry.Name())
-		}
-	}
-	sort.Strings(names)
 	if len(names) == 0 {
 		return "", fmt.Errorf("没有可回滚的快照")
 	}
@@ -330,7 +335,7 @@ func (a *App) listSnapshots(limitArg string) error {
 		}
 		limit = n
 	}
-	entries, err := os.ReadDir(a.Paths.Snapshots)
+	names, err := listSnapshotIDs(a.Paths.Snapshots, true)
 	if errors.Is(err, os.ErrNotExist) {
 		fmt.Fprintln(a.Out, "暂无回滚快照")
 		return nil
@@ -338,13 +343,6 @@ func (a *App) listSnapshots(limitArg string) error {
 	if err != nil {
 		return err
 	}
-	var names []string
-	for _, entry := range entries {
-		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
-			names = append(names, entry.Name())
-		}
-	}
-	sort.Sort(sort.Reverse(sort.StringSlice(names)))
 	if len(names) == 0 {
 		fmt.Fprintln(a.Out, "暂无回滚快照")
 		return nil
