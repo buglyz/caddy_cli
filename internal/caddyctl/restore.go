@@ -22,7 +22,7 @@ func (a *App) restoreSnapshotFiles(snapshot string, manifest map[string]string) 
 	}
 	globalsStage, err := stageDirectory(filepath.Join(snapshot, "globals"), filepath.Dir(a.Paths.Globals), ".caddyctl-globals-*")
 	if err != nil {
-		os.RemoveAll(sitesStage)
+		_ = os.RemoveAll(sitesStage)
 		return fmt.Errorf("准备全局配置恢复: %w", err)
 	}
 	items := []*restoreItem{
@@ -77,7 +77,7 @@ func stageDirectory(source, parent, pattern string) (string, error) {
 		return "", err
 	}
 	if err := copyDir(source, stage); err != nil {
-		os.RemoveAll(stage)
+		_ = os.RemoveAll(stage)
 		return "", err
 	}
 	return stage, nil
@@ -90,11 +90,11 @@ func stageFile(source, parent string) (string, error) {
 	}
 	stage := file.Name()
 	if err := file.Close(); err != nil {
-		os.Remove(stage)
+		_ = os.Remove(stage)
 		return "", err
 	}
 	if err := copyFile(source, stage, 0o644); err != nil {
-		os.Remove(stage)
+		_ = os.Remove(stage)
 		return "", err
 	}
 	return stage, nil

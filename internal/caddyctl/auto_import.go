@@ -28,10 +28,10 @@ func (a *App) maybeAutoImportExistingConfig() error {
 		return err
 	}
 	if len(sites) > 0 {
-		fmt.Fprintln(a.Out, "检测到首次导入标记，但 sites.d 已有站点；已取消自动导入，请按需使用 c import --merge。")
+		_, _ = fmt.Fprintln(a.Out, "检测到首次导入标记，但 sites.d 已有站点；已取消自动导入，请按需使用 c import --merge。")
 		return os.Remove(a.Paths.PendingImport)
 	}
-	fmt.Fprintf(a.Out, "首次运行：正在导入已有 Caddyfile → sites.d（源: %s）\n", a.Paths.Caddyfile)
+	_, _ = fmt.Fprintf(a.Out, "首次运行：正在导入已有 Caddyfile → sites.d（源: %s）\n", a.Paths.Caddyfile)
 	if err := a.importCommand([]string{"--force", a.Paths.Caddyfile}); err != nil {
 		failed := a.Paths.PendingImport + ".failed"
 		if renameErr := os.Rename(a.Paths.PendingImport, failed); renameErr != nil {
@@ -42,6 +42,6 @@ func (a *App) maybeAutoImportExistingConfig() error {
 	if err := os.Remove(a.Paths.PendingImport); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	fmt.Fprintln(a.Out, "首次自动导入完成")
+	_, _ = fmt.Fprintln(a.Out, "首次自动导入完成")
 	return nil
 }

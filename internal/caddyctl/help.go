@@ -13,7 +13,7 @@ func commandUsage(cmd string) (string, bool) {
 }
 
 func (a *App) help() {
-	fmt.Fprint(a.Out, `用法:
+	_, _ = fmt.Fprint(a.Out, `用法:
   c <命令> [参数]
 
 站点:

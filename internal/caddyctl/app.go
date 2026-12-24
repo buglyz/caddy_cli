@@ -108,7 +108,7 @@ func (a *App) loadState() error {
 	if err != nil {
 		return fmt.Errorf("读取状态文件: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := bufio.NewScanner(f)
 	for s.Scan() {
 		line := strings.TrimSpace(s.Text())

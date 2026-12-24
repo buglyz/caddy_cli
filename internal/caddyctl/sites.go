@@ -92,7 +92,7 @@ func (a *App) findSite(query string) (siteFile, error) {
 		}
 	}
 	if len(fuzzy) == 1 {
-		fmt.Fprintf(a.Err, "警告: 自动采用唯一模糊匹配: %s\n", filepath.Base(fuzzy[0].Path))
+		_, _ = fmt.Fprintf(a.Err, "警告: 自动采用唯一模糊匹配: %s\n", filepath.Base(fuzzy[0].Path))
 		return fuzzy[0], nil
 	}
 	if len(fuzzy) > 1 {
@@ -165,9 +165,9 @@ func (a *App) commitSite(path string, data []byte) error {
 	}
 	stage, err := withFileRollback(path, data, 0o644, applyFn, func(hadOld bool, rbErr error) {
 		if hadOld {
-			fmt.Fprintf(a.Err, "警告: 恢复站点文件 %s 失败: %v\n", path, rbErr)
+			_, _ = fmt.Fprintf(a.Err, "警告: 恢复站点文件 %s 失败: %v\n", path, rbErr)
 		} else {
-			fmt.Fprintf(a.Err, "警告: 移除站点文件 %s 失败: %v\n", path, rbErr)
+			_, _ = fmt.Fprintf(a.Err, "警告: 移除站点文件 %s 失败: %v\n", path, rbErr)
 		}
 	})
 	if err != nil {
@@ -189,7 +189,7 @@ func (a *App) removeSiteFile(site siteFile) error {
 	}
 	if err := a.apply(); err != nil {
 		if rwErr := atomicWrite(site.Path, old, 0o644); rwErr != nil {
-			fmt.Fprintf(a.Err, "警告: 回滚删除操作失败（%s）: %v\n", site.Path, rwErr)
+			_, _ = fmt.Fprintf(a.Err, "警告: 回滚删除操作失败（%s）: %v\n", site.Path, rwErr)
 		}
 		return fmt.Errorf("配置应用失败，已回滚删除操作: %w", err)
 	}

@@ -27,9 +27,10 @@ func (a *App) updateCommand(args []string) error {
 	if err := updateBinary(executable, options.version); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "Go CLI 已更新；备份: %s.bak\n", executable)
+	_, _ = fmt.Fprintf(a.Out, "Go CLI 已更新；备份: %s.bak\n", executable)
 	if options.caddyBinary {
 		if err := a.updateCaddyBinary(); err != nil {
+			//nolint:staticcheck // ST1005: 专有名词开头，保持既有错误文案
 			return fmt.Errorf("Go CLI 已更新，但 Caddy 二进制更新失败: %w", err)
 		}
 	}
@@ -85,7 +86,7 @@ func (a *App) updateCaddyBinary() error {
 	if err := cmd.Run(); err != nil {
 		return err
 	}
-	fmt.Fprintln(a.Out, "Caddy 二进制已更新并保留上一个版本备份；服务将在下次重启后使用新版本。")
+	_, _ = fmt.Fprintln(a.Out, "Caddy 二进制已更新并保留上一个版本备份；服务将在下次重启后使用新版本。")
 	return nil
 }
 
@@ -130,7 +131,7 @@ func updateBinary(destination, version string) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(tmpPath)
+	defer func() { _ = os.Remove(tmpPath) }()
 	if output, err := exec.Command(tmpPath, "--help").CombinedOutput(); err != nil {
 		return fmt.Errorf("新二进制自检失败: %s: %w", strings.TrimSpace(string(output)), err)
 	}

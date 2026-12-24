@@ -20,7 +20,7 @@ func (a *App) installCommand(args []string) error {
 		case "--cloudflare":
 			cloudflare = true
 		case "-h", "--help":
-			fmt.Fprintln(a.Out, "用法: c install [--cloudflare]")
+			_, _ = fmt.Fprintln(a.Out, "用法: c install [--cloudflare]")
 			return nil
 		default:
 			return fmt.Errorf("未知 install 参数: %s", arg)
@@ -38,7 +38,7 @@ func (a *App) installCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(path)
+	defer func() { _ = os.Remove(path) }()
 	cmdArgs := []string{path}
 	if cloudflare {
 		cmdArgs = append(cmdArgs, "--cloudflare")
@@ -85,11 +85,11 @@ func (a *App) selfInstallCommand(args []string) error {
 	if err := replaceSymlink(destination, alias); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "已安装本机 CLI: %s\n别名: %s -> %s\n", destination, alias, destination)
+	_, _ = fmt.Fprintf(a.Out, "已安装本机 CLI: %s\n别名: %s -> %s\n", destination, alias, destination)
 	if target, err := a.skillInstall(); err != nil {
-		fmt.Fprintf(a.Err, "警告: 写入 skill 文档失败: %v\n", err)
+		_, _ = fmt.Fprintf(a.Err, "警告: 写入 skill 文档失败: %v\n", err)
 	} else {
-		fmt.Fprintf(a.Out, "skill 文档: %s\n", target)
+		_, _ = fmt.Fprintf(a.Out, "skill 文档: %s\n", target)
 	}
 	return nil
 }

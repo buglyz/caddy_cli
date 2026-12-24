@@ -13,26 +13,26 @@ func (a *App) listSites(embyOnly bool) error {
 		return err
 	}
 	if !embyOnly {
-		fmt.Fprintln(a.Out, "===== 邮箱 =====")
-		fmt.Fprintln(a.Out, valueOr(a.State.Email, "<未设置>"))
-		fmt.Fprintln(a.Out, "\n===== 全局片段 =====")
+		_, _ = fmt.Fprintln(a.Out, "===== 邮箱 =====")
+		_, _ = fmt.Fprintln(a.Out, valueOr(a.State.Email, "<未设置>"))
+		_, _ = fmt.Fprintln(a.Out, "\n===== 全局片段 =====")
 		globals, globErr := matchingFiles(a.Paths.Globals, "*.inc")
 		if globErr != nil {
 			return globErr
 		}
 		if len(globals) == 0 {
-			fmt.Fprintln(a.Out, "暂无")
+			_, _ = fmt.Fprintln(a.Out, "暂无")
 		}
 		for _, path := range globals {
 			data, readErr := os.ReadFile(path)
 			if readErr != nil {
 				return readErr
 			}
-			fmt.Fprintf(a.Out, "---- %s ----\n%s\n", filepath.Base(path), firstLines(string(data), 80))
+			_, _ = fmt.Fprintf(a.Out, "---- %s ----\n%s\n", filepath.Base(path), firstLines(string(data), 80))
 		}
-		fmt.Fprintln(a.Out, "\n===== 站点 =====")
+		_, _ = fmt.Fprintln(a.Out, "\n===== 站点 =====")
 	} else {
-		fmt.Fprintln(a.Out, "===== Emby 配置 =====")
+		_, _ = fmt.Fprintln(a.Out, "===== Emby 配置 =====")
 	}
 	found, disabledFound := false, false
 	for _, site := range sites {
@@ -43,31 +43,31 @@ func (a *App) listSites(embyOnly bool) error {
 			continue
 		}
 		status := map[bool]string{true: "启用", false: "禁用"}[site.Enabled]
-		fmt.Fprintf(a.Out, "---- %s [%s / %s] ----\n%s\n", filepath.Base(site.Path), site.Kind, status, site.Data)
+		_, _ = fmt.Fprintf(a.Out, "---- %s [%s / %s] ----\n%s\n", filepath.Base(site.Path), site.Kind, status, site.Data)
 		found = true
 	}
 	if !found {
-		fmt.Fprintln(a.Out, "暂无")
+		_, _ = fmt.Fprintln(a.Out, "暂无")
 	}
 	if !embyOnly {
 		if a.Cloudflare {
-			fmt.Fprintln(a.Out, "\n===== Cloudflare =====")
+			_, _ = fmt.Fprintln(a.Out, "\n===== Cloudflare =====")
 			if _, err := os.Stat(a.Paths.CloudflareEnv); err == nil {
-				fmt.Fprintln(a.Out, "状态: 已配置")
+				_, _ = fmt.Fprintln(a.Out, "状态: 已配置")
 			} else {
-				fmt.Fprintln(a.Out, "状态: 未配置")
+				_, _ = fmt.Fprintln(a.Out, "状态: 未配置")
 			}
 		}
-		fmt.Fprintln(a.Out, "\n===== 已禁用站点 =====")
+		_, _ = fmt.Fprintln(a.Out, "\n===== 已禁用站点 =====")
 		for _, site := range sites {
 			if site.Enabled {
 				continue
 			}
-			fmt.Fprintf(a.Out, "---- %s [%s / 禁用] ----\n%s\n", filepath.Base(site.Path), site.Kind, site.Data)
+			_, _ = fmt.Fprintf(a.Out, "---- %s [%s / 禁用] ----\n%s\n", filepath.Base(site.Path), site.Kind, site.Data)
 			disabledFound = true
 		}
 		if !disabledFound {
-			fmt.Fprintln(a.Out, "暂无")
+			_, _ = fmt.Fprintln(a.Out, "暂无")
 		}
 	}
 	return nil
@@ -92,7 +92,7 @@ func (a *App) removeSite(args []string) error {
 	if err := a.removeSiteFile(site); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "已删除: %s\n", args[0])
+	_, _ = fmt.Fprintf(a.Out, "已删除: %s\n", args[0])
 	return nil
 }
 
@@ -110,7 +110,7 @@ func (a *App) removeEmbySite(args []string) error {
 	if err := a.removeSiteFile(site); err != nil {
 		return err
 	}
-	fmt.Fprintf(a.Out, "已删除: %s\n", args[0])
+	_, _ = fmt.Fprintf(a.Out, "已删除: %s\n", args[0])
 	return nil
 }
 
@@ -139,6 +139,6 @@ func (a *App) toggleSite(args []string, enable bool) error {
 		_ = os.Rename(target, site.Path)
 		return fmt.Errorf("应用失败，已回滚状态切换: %w", err)
 	}
-	fmt.Fprintf(a.Out, "已%s: %s\n", map[bool]string{true: "启用", false: "禁用"}[enable], args[0])
+	_, _ = fmt.Fprintf(a.Out, "已%s: %s\n", map[bool]string{true: "启用", false: "禁用"}[enable], args[0])
 	return nil
 }
