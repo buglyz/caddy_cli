@@ -112,8 +112,8 @@ func (a *App) setSite(args []string) error {
 	}
 }
 
-func (a *App) setStatic(args []string) error {
-	flags, err := parseSetFlags(args, "set-static")
+func (a *App) setTypedSite(args []string, command string, want SiteKind, mismatch string) error {
+	flags, err := parseSetFlags(args, command)
 	if err != nil {
 		return err
 	}
@@ -121,40 +121,22 @@ func (a *App) setStatic(args []string) error {
 	if err != nil {
 		return err
 	}
-	if site.Kind != SiteStatic {
-		return fmt.Errorf("该配置不是静态站点: %s", flags.query)
+	if site.Kind != want {
+		return fmt.Errorf("%s: %s", mismatch, flags.query)
 	}
-	return a.updateSite(site, flags, SiteStatic)
+	return a.updateSite(site, flags, want)
+}
+
+func (a *App) setStatic(args []string) error {
+	return a.setTypedSite(args, "set-static", SiteStatic, "该配置不是静态站点")
 }
 
 func (a *App) setEmby(args []string) error {
-	flags, err := parseSetFlags(args, "set-emby")
-	if err != nil {
-		return err
-	}
-	site, err := a.findSite(flags.query)
-	if err != nil {
-		return err
-	}
-	if site.Kind != SiteEmby {
-		return fmt.Errorf("该配置不是 Emby 固定反代: %s", flags.query)
-	}
-	return a.updateSite(site, flags, SiteEmby)
+	return a.setTypedSite(args, "set-emby", SiteEmby, "该配置不是 Emby 固定反代")
 }
 
 func (a *App) setGateway(args []string) error {
-	flags, err := parseSetFlags(args, "set-gateway")
-	if err != nil {
-		return err
-	}
-	site, err := a.findSite(flags.query)
-	if err != nil {
-		return err
-	}
-	if site.Kind != SiteGateway {
-		return fmt.Errorf("该配置不是通用反代网关: %s", flags.query)
-	}
-	return a.updateSite(site, flags, SiteGateway)
+	return a.setTypedSite(args, "set-gateway", SiteGateway, "该配置不是通用反代网关")
 }
 
 func (a *App) updateSite(site siteFile, flags setFlags, kind SiteKind) error {

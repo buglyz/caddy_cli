@@ -68,24 +68,14 @@ func (a *App) apply() error {
 	if err := a.validate(rendered); err != nil {
 		return err
 	}
-	old, readErr := os.ReadFile(a.Paths.Caddyfile)
-	hadOld := readErr == nil
-	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
-		return readErr
-	}
-	if err := atomicWrite(a.Paths.Caddyfile, rendered, 0o644); err != nil {
-		return fmt.Errorf("应用配置: %w", err)
-	}
-	if err := a.reload(); err != nil {
+	err = withFileRollback(a.Paths.Caddyfile, rendered, 0o644, a.reload, func(hadOld bool, rbErr error) {
 		if hadOld {
-			if rwErr := atomicWrite(a.Paths.Caddyfile, old, 0o644); rwErr != nil {
-				fmt.Fprintf(a.Err, "警告: 恢复 live Caddyfile 失败: %v\n", rwErr)
-			}
+			fmt.Fprintf(a.Err, "警告: 恢复 live Caddyfile 失败: %v\n", rbErr)
 		} else {
-			if rmErr := os.Remove(a.Paths.Caddyfile); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
-				fmt.Fprintf(a.Err, "警告: 移除 live Caddyfile 失败: %v\n", rmErr)
-			}
+			fmt.Fprintf(a.Err, "警告: 移除 live Caddyfile 失败: %v\n", rbErr)
 		}
+	})
+	if err != nil {
 		return fmt.Errorf("重载失败，已恢复 live Caddyfile: %w", err)
 	}
 	return nil

@@ -142,18 +142,26 @@ func (a *App) loadState() error {
 	return nil
 }
 
-func (a *App) saveState() error {
+func (a *App) marshalState() ([]byte, error) {
 	if !validEmail(a.State.Email) {
-		return fmt.Errorf("邮箱格式不合法")
+		return nil, fmt.Errorf("邮箱格式不合法")
 	}
 	if a.State.Timeout < 1 || a.State.Timeout > 600 {
-		return fmt.Errorf("服务超时不合法")
+		return nil, fmt.Errorf("服务超时不合法")
 	}
 	if a.State.UpstreamMode != "warn" && a.State.UpstreamMode != "strict" {
-		return fmt.Errorf("上游检查模式不合法")
+		return nil, fmt.Errorf("上游检查模式不合法")
 	}
 	data := fmt.Sprintf("EMAIL=\"%s\"\nSYSTEMCTL_TIMEOUT_SECONDS=\"%d\"\nUPSTREAM_CHECK_MODE=\"%s\"\n", a.State.Email, a.State.Timeout, a.State.UpstreamMode)
-	return atomicWrite(a.Paths.State, []byte(data), 0o644)
+	return []byte(data), nil
+}
+
+func (a *App) saveState() error {
+	data, err := a.marshalState()
+	if err != nil {
+		return err
+	}
+	return atomicWrite(a.Paths.State, data, 0o644)
 }
 
 func truthy(value string) bool {

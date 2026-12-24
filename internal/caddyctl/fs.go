@@ -139,27 +139,3 @@ func copyDir(src, dst string) error {
 		return copyFile(path, target, info.Mode().Perm())
 	})
 }
-
-func replaceDir(src, dst string) error {
-	parent := filepath.Dir(dst)
-	stage, err := os.MkdirTemp(parent, ".caddyctl-restore-*")
-	if err != nil {
-		return err
-	}
-	defer os.RemoveAll(stage)
-	if err := copyDir(src, stage); err != nil {
-		return err
-	}
-	old := dst + ".old"
-	_ = os.RemoveAll(old)
-	if err := os.Rename(dst, old); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if err := os.Rename(stage, dst); err != nil {
-		if rbErr := os.Rename(old, dst); rbErr != nil && !errors.Is(rbErr, os.ErrNotExist) {
-			return fmt.Errorf("%s；且回滚 %s 失败: %w", err, old, rbErr)
-		}
-		return err
-	}
-	return os.RemoveAll(old)
-}

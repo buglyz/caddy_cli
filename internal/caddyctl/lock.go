@@ -59,3 +59,25 @@ func (a *App) withLock(fn func() error) error {
 	defer syscall.Flock(fd, syscall.LOCK_UN)
 	return fn()
 }
+
+func (a *App) mutate(action string, fn func() error) error {
+	return a.withLock(func() error {
+		if action != "import" && action != "import-merge" {
+			if err := a.assertManaged(); err != nil {
+				return err
+			}
+		}
+		snapshot, err := a.createSnapshot(action)
+		if err != nil {
+			return fmt.Errorf("创建回滚快照失败: %w", err)
+		}
+		if err := fn(); err != nil {
+			if restoreErr := a.restoreSnapshot(snapshot); restoreErr != nil {
+				return fmt.Errorf("%v；且自动恢复快照失败: %w", err, restoreErr)
+			}
+			return err
+		}
+		fmt.Fprintf(a.Out, "已保存回滚快照: %s\n", filepath.Base(snapshot))
+		return nil
+	})
+}

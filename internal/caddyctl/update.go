@@ -20,12 +20,9 @@ func (a *App) updateCommand(args []string) error {
 	if err != nil {
 		return err
 	}
-	executable, err := os.Executable()
+	executable, err := currentExecutablePath()
 	if err != nil {
-		return fmt.Errorf("定位当前二进制: %w", err)
-	}
-	if resolved, resolveErr := filepath.EvalSymlinks(executable); resolveErr == nil {
-		executable = resolved
+		return err
 	}
 	if err := updateBinary(executable, options.version); err != nil {
 		return err
@@ -129,35 +126,16 @@ func updateBinary(destination, version string) error {
 	if actual != expected {
 		return fmt.Errorf("SHA256 校验失败: %s", asset)
 	}
-	dir := filepath.Dir(destination)
-	tmp, err := os.CreateTemp(dir, ".caddyctl-update-*")
+	tmpPath, err := writeTempFile(filepath.Dir(destination), ".caddyctl-update-*", binary, 0o755)
 	if err != nil {
 		return err
 	}
-	tmpPath := tmp.Name()
 	defer os.Remove(tmpPath)
-	if err := tmp.Chmod(0o755); err != nil {
-		tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(binary); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
 	if output, err := exec.Command(tmpPath, "--help").CombinedOutput(); err != nil {
 		return fmt.Errorf("新二进制自检失败: %s: %w", strings.TrimSpace(string(output)), err)
 	}
-	if _, err := os.Stat(destination); err == nil {
-		if err := copyFile(destination, destination+".bak", 0o755); err != nil {
-			return fmt.Errorf("备份当前二进制: %w", err)
-		}
+	if err := backupBinary(destination); err != nil {
+		return err
 	}
 	if err := os.Rename(tmpPath, destination); err != nil {
 		return fmt.Errorf("替换当前二进制: %w", err)

@@ -59,18 +59,20 @@ func (a *App) importCommand(args []string) error {
 }
 
 func (a *App) applyImportedBlocks(blocks []caddyBlock, merge bool) error {
-	stage, err := os.MkdirTemp(a.Paths.Backup, "import-*")
+	sitesStage, err := os.MkdirTemp(filepath.Dir(a.Paths.Sites), ".caddyctl-import-sites-*")
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(stage)
-	sitesStage, globalsStage := filepath.Join(stage, "sites"), filepath.Join(stage, "globals")
-	if err := os.MkdirAll(sitesStage, 0o755); err != nil {
+	globalsStage, err := os.MkdirTemp(filepath.Dir(a.Paths.Globals), ".caddyctl-import-globals-*")
+	if err != nil {
+		_ = os.RemoveAll(sitesStage)
 		return err
 	}
-	if err := os.MkdirAll(globalsStage, 0o755); err != nil {
-		return err
+	items := []*restoreItem{
+		{destination: a.Paths.Sites, stage: sitesStage},
+		{destination: a.Paths.Globals, stage: globalsStage},
 	}
+	defer cleanupRestoreItems(items)
 	if merge {
 		if err := copyDir(a.Paths.Sites, sitesStage); err != nil {
 			return err
@@ -121,73 +123,33 @@ func (a *App) applyImportedBlocks(blocks []caddyBlock, merge bool) error {
 	}
 	oldEmail := a.State.Email
 	a.State.Email = email
+	stateData, err := a.marshalState()
+	if err != nil {
+		a.State.Email = oldEmail
+		return err
+	}
+	stateStage, err := writeTempFile(filepath.Dir(a.Paths.State), ".caddyctl-import-state-*", stateData, 0o644)
+	if err != nil {
+		a.State.Email = oldEmail
+		return err
+	}
+	items = append(items, &restoreItem{destination: a.Paths.State, stage: stateStage})
 
-	// 替换前把当前目录备份到临时 stage 内，任何后续失败都回滚到导入前状态。
-	oldSites, oldGlobals := filepath.Join(stage, "pre-sites"), filepath.Join(stage, "pre-globals")
-	if err := copyDir(a.Paths.Sites, oldSites); err != nil {
+	// 复用 restore.go 分阶段事务原子提交 sites.d、globals.d 与 state.conf。
+	if err := beginRestoreItems(items); err != nil {
 		a.State.Email = oldEmail
-		return fmt.Errorf("备份导入前 sites.d: %w", err)
-	}
-	if err := copyDir(a.Paths.Globals, oldGlobals); err != nil {
-		a.State.Email = oldEmail
-		return fmt.Errorf("备份导入前 globals.d: %w", err)
-	}
-	// saveState 前的旧状态文件内容，用于 apply 失败时一并恢复。
-	oldState, stateErr := os.ReadFile(a.Paths.State)
-	if stateErr != nil && !errors.Is(stateErr, os.ErrNotExist) {
-		a.State.Email = oldEmail
-		return fmt.Errorf("读取导入前状态文件: %w", stateErr)
-	}
-
-	rollbackDirs := func(cause error) error {
-		rollBack := func(backup, dest string) error {
-			if err := replaceDir(backup, dest); err != nil {
-				return fmt.Errorf("%v；且回滚 %s 失败: %w", cause, dest, err)
-			}
-			return nil
-		}
-		if err := rollBack(oldSites, a.Paths.Sites); err != nil {
-			return err
-		}
-		return rollBack(oldGlobals, a.Paths.Globals)
-	}
-
-	if err := replaceDir(sitesStage, a.Paths.Sites); err != nil {
-		a.State.Email = oldEmail
-		return fmt.Errorf("替换 sites.d: %w", err)
-	}
-	if err := replaceDir(globalsStage, a.Paths.Globals); err != nil {
-		if rbErr := rollbackDirs(fmt.Errorf("替换 globals.d 失败")); rbErr != nil {
-			fmt.Fprintf(a.Err, "警告: 导入回滚目录时出错: %v\n", rbErr)
-		}
-		a.State.Email = oldEmail
-		return fmt.Errorf("替换 globals.d: %w", err)
-	}
-	if err := a.saveState(); err != nil {
-		if rbErr := rollbackDirs(fmt.Errorf("保存状态失败")); rbErr != nil {
-			fmt.Fprintf(a.Err, "警告: 导入回滚目录时出错: %v\n", rbErr)
-		}
-		if errors.Is(stateErr, os.ErrNotExist) {
-			_ = os.Remove(a.Paths.State)
-		} else {
-			_ = os.WriteFile(a.Paths.State, oldState, 0o644)
-		}
-		a.State.Email = oldEmail
-		return fmt.Errorf("保存状态失败,已回滚目录: %w", err)
+		return fmt.Errorf("替换导入配置失败: %w", err)
 	}
 	if err := a.apply(); err != nil {
-		// 恢复目录与状态文件，保证导入失败后磁盘与导入前一致。
-		rollbackErr := rollbackDirs(err)
-		if errors.Is(stateErr, os.ErrNotExist) {
-			_ = os.Remove(a.Paths.State)
-		} else {
-			_ = os.WriteFile(a.Paths.State, oldState, 0o644)
-		}
+		rollbackErr := rollbackRestoreItems(items)
 		a.State.Email = oldEmail
 		if rollbackErr != nil {
-			return rollbackErr
+			return fmt.Errorf("%v；且回滚导入前状态失败: %w", err, rollbackErr)
 		}
 		return fmt.Errorf("导入配置应用失败，已回滚到导入前状态: %w", err)
+	}
+	if err := finalizeRestoreItems(items); err != nil {
+		return err
 	}
 	fmt.Fprintln(a.Out, "导入完成")
 	return nil

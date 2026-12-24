@@ -36,63 +36,47 @@ var commandRegistry = []commandSpec{
 		handler: func(a *App, _ string, _ []string) error { return a.listSites(true) },
 	},
 	{
-		name:  "add",
-		usage: "用法: c add <域名> <端口> [--path <前缀>] [--stream] 或 c add <域名> --target <URL> [--stream] [--http|--https] [--dns-only] [--skip-dns-check]",
-		handler: func(a *App, _ string, args []string) error {
-			return a.runAddCommand("add", args, a.addProxy)
-		},
+		name:    "add",
+		usage:   "用法: c add <域名> <端口> [--path <前缀>] [--stream] 或 c add <域名> --target <URL> [--stream] [--http|--https] [--dns-only] [--skip-dns-check]",
+		handler: func(a *App, _ string, args []string) error { return a.runAddCommand("add", args, a.addProxy) },
 	},
 	{
 		name: "add-static", aliases: []string{"static"},
 		usage:      "用法: c add-static <域名> <目录> [--spa] [--http|--https] [--dns-only] [--skip-dns-check]",
 		aliasUsage: map[string]string{"static": "用法: c add-static <域名> <目录> [--spa]"},
-		handler: func(a *App, _ string, args []string) error {
-			return a.runAddCommand("add-static", args, a.addStatic)
-		},
+		handler:    func(a *App, _ string, args []string) error { return a.runAddCommand("add-static", args, a.addStatic) },
 	},
 	{
 		name: "add-emby", aliases: []string{"emby"},
 		usage:      "用法: c add-emby <域名> <目标> [--http|--https] [--dns-only] [--skip-dns-check]",
 		aliasUsage: map[string]string{"emby": "用法: c add-emby <域名> <目标>"},
-		handler: func(a *App, _ string, args []string) error {
-			return a.runAddCommand("add-emby", args, a.addEmby)
-		},
+		handler:    func(a *App, _ string, args []string) error { return a.runAddCommand("add-emby", args, a.addEmby) },
 	},
 	{
 		name: "add-gateway", aliases: []string{"gateway"},
 		usage:      "用法: c add-gateway <域名> --allow <host:port,...> [--unsafe-open-proxy] [--http|--https] [--dns-only] [--skip-dns-check]",
 		aliasUsage: map[string]string{"gateway": "用法: c add-gateway <域名> --allow <host:port,...>"},
-		handler: func(a *App, _ string, args []string) error {
-			return a.runAddCommand("add-gateway", args, a.addGateway)
-		},
+		handler:    func(a *App, _ string, args []string) error { return a.runAddCommand("add-gateway", args, a.addGateway) },
 	},
 	{
-		name:  "set",
-		usage: "用法: c set <域名> [--port|--path|--root|--target|--stream|--no-stream|--spa|--no-spa|--http|--https|--dns-only]",
-		handler: func(a *App, cmd string, args []string) error {
-			return a.runSetCommand(cmd, args)
-		},
+		name:    "set",
+		usage:   "用法: c set <域名> [--port|--path|--root|--target|--stream|--no-stream|--spa|--no-spa|--http|--https|--dns-only]",
+		handler: func(a *App, cmd string, args []string) error { return a.runSetCommand(cmd, args) },
 	},
 	{
-		name:  "set-static",
-		usage: "用法: c set-static <域名> [--root <目录>] [--spa|--no-spa] [--http|--https] [--dns-only]",
-		handler: func(a *App, cmd string, args []string) error {
-			return a.runSetCommand(cmd, args)
-		},
+		name:    "set-static",
+		usage:   "用法: c set-static <域名> [--root <目录>] [--spa|--no-spa] [--http|--https] [--dns-only]",
+		handler: func(a *App, cmd string, args []string) error { return a.runSetCommand(cmd, args) },
 	},
 	{
-		name:  "set-emby",
-		usage: "用法: c set-emby <域名> [--target <地址>] [--http|--https] [--dns-only]",
-		handler: func(a *App, cmd string, args []string) error {
-			return a.runSetCommand(cmd, args)
-		},
+		name:    "set-emby",
+		usage:   "用法: c set-emby <域名> [--target <地址>] [--http|--https] [--dns-only]",
+		handler: func(a *App, cmd string, args []string) error { return a.runSetCommand(cmd, args) },
 	},
 	{
-		name:  "set-gateway",
-		usage: "用法: c set-gateway <域名> [--allow <列表>|--unsafe-open-proxy] [--http|--https] [--dns-only]",
-		handler: func(a *App, cmd string, args []string) error {
-			return a.runSetCommand(cmd, args)
-		},
+		name:    "set-gateway",
+		usage:   "用法: c set-gateway <域名> [--allow <列表>|--unsafe-open-proxy] [--http|--https] [--dns-only]",
+		handler: func(a *App, cmd string, args []string) error { return a.runSetCommand(cmd, args) },
 	},
 	{
 		name: "rm", aliases: []string{"del", "delete"},
